@@ -41,11 +41,46 @@ directly — a caught-param-name mismatch (`catch (err)` vs. referencing
 (fixed 2026-08-29 in `auth-controller.js` and `bookmark-controller.js`;
 see `DIAGNOSIS.md`).
 
+## Rate limiting (`src/middleware/rate-limiters.js`)
+
+| Route | Limit | Counted by |
+|---|---|---|
+| `POST /api/auth/sesion` (login) | 10 failed / 15 min | IP |
+| `POST /api/auth/user` (signup, sends mail) | 5 / hour | IP |
+| `POST /api/auth/confirmar-email` | 20 / 15 min | IP |
+| `GET /api/auth/sesion` + `POST /api/auth/refresh-access-token` | 1000 / 15 min, shared | IP |
+| `PUT /api/user/password` | 10 failed / 15 min | user |
+
+- The session limit is loose on purpose: the app fires those requests
+  itself, and the frontend logs the user out when they fail.
+- Limiters go **before** `validate(...)` in a route, so invalid requests
+  count too.
+- Counters live in memory: they reset on restart, and running more than
+  one pm2 instance would need a shared store.
+- `TRUST_PROXY` (see `.env.example`) decides whose `X-Forwarded-For` is
+  believed. The default covers nginx on the same machine, but nginx must
+  send the header, or all visitors share one limit. See `DEPLOYMENT.md`.
+
+## Request validation (`src/middleware/validate.js`, `src/schema/`)
+
+`validate({ body, params, query })` runs zod schemas in the routes files,
+before the controller. Failures are a 400 with a readable JSON string that
+never includes the received value.
+
+- `req.body` is replaced by the parsed result: **a key missing from the
+  schema never reaches the service**, so add new fields there first.
+- `params`/`query` are only checked, not replaced (`req.query` is a getter
+  in Express 5).
+- `updateFile`'s schema mirrors `FileService`'s `EDITABLE_FILE_PARAMS`;
+  keep both in sync.
+- Password and email rules stay in `AuthService`. Putting them in the login
+  schema could lock out existing accounts.
+
 ## Object storage (`src/helper/S3Helper.js`) — Cloudflare R2
 
 Rewritten 2026-08-29 from AWS SDK v2 (deprecated/EOL) to v3
-(`@aws-sdk/client-s3` + `@aws-sdk/lib-storage` for `uploadDataToBucket`
-+ `@aws-sdk/s3-request-presigner` for `getSignedUrl`), originally
+(`@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`; since 2026-08-31
+the browser uploads straight to R2 with presigned PUT URLs), originally
 pointed at DigitalOcean Spaces, then switched the same day to
 Cloudflare R2 (`endpoint: https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
 `region: 'auto'` — both hardcoded/fixed rather than env-driven, since
@@ -73,11 +108,10 @@ Name" <MAIL_FROM>`). `sendMail()`'s fire-and-forget shape (resolves
 from the SendGrid version — that was a deliberate fix earlier in this
 modernization pass (see `DIAGNOSIS.md`) to stop an unhandled promise
 rejection from crashing the process, and applies the same way
-regardless of which transport sends the mail. **Not yet exercised
-against a live SMTP server** — verified only by mocked unit tests
-(`test/service/EmailService.test.js`); point `SMTP_*` at a real
-provider (or something like Mailtrap/a local Maildev instance for
-dev) and send a real verify-email to smoke-test before relying on it.
+regardless of which transport sends the mail. Verified live
+against Brevo on 2026-08-29 (see `DIAGNOSIS.md`); the unit tests
+(`test/service/EmailService.test.js`) mock the transport. `MAIL_FROM`
+must be a bare address, the display name goes in `MAIL_APP_NAME`.
 
 ## Mongoose 9 migration notes
 

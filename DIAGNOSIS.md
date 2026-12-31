@@ -100,6 +100,9 @@ install` fresh — that alone may resolve it, matching what happened here.
 
 ## Proposed plan (pending user's scope decision — see questions asked)
 
+> **Done:** all four phases were carried out — see "Outcome" below, and
+> the Vite migration entry for the last item of Phase 3.
+
 ### Phase 0 — baseline hygiene (safe, do regardless of scope chosen)
 1. Add `.nvmrc` (`24` or an LTS, TBD) + `engines.node` to both
    `package.json`s so the version story is truthful and enforced.
@@ -188,7 +191,7 @@ credentials themselves (scaffolded from `.env.example`).
   `service/AuthService.js:49` hashes the literal string `'qwe'` on
   every login attempt and never uses the result — looks like leftover
   debug code, harmless but wasteful (one throwaway bcrypt hash per
-  login).
+  login). **Done:** removed in the "quick win" pass below.
 
 ### Frontend (`audiolibrary-frontend`)
 - Dependency bumps (all non-major, deliberately — see the "Known,
@@ -228,6 +231,11 @@ credentials themselves (scaffolded from `.env.example`).
   ? console.log : console.warn`).
 
 ### Still needs the user
+
+> **Update:** real DB and SMTP values were later filled in and verified
+> live (see the `DB_NAME` and SMTP entries below). No live R2 smoke test
+> is recorded in this file.
+
 - Real `.env` values (`DB_HOST`/`DB_USER`/`DB_PASSWORD`, `R2_*`,
   `SENDGRID_API_KEY`) to actually exercise DB/storage/email —
   everything above was verified as far as possible without them.
@@ -329,6 +337,7 @@ console output to the pre-fix baseline, confirming no regression).
 
 - `service/AuthService.js:49` — hashes the literal string `'qwe'` on
   every login attempt and discards the result; leftover debug code.
+  **Done:** removed in the "quick win" pass below.
 - `views/AboutView.vue` and `components/HelloWorld.vue` — default Vue
   CLI scaffolding, not wired into the router (`router/index.js` only
   defines `/`, `/login`, `/verify-email/:token`), effectively dead files.
@@ -336,7 +345,9 @@ console output to the pre-fix baseline, confirming no regression).
   to `this.selectedFolder`, a property never declared in `data()` and
   never read anywhere — harmless dead assignment (the component's real
   state flows through the `value`/`input` v-model prop, which works
-  correctly).
+  correctly). **Correction:** it did not work — `value`/`input` is the
+  Vue 2 v-model API, so the folder dropdown never rendered. Fixed
+  2026-08-30 (c250f2a), which also removed the dead assignment.
 
 Coverage note: this pass read every `.js` file in both repos and every
 `.vue` file except pure single-purpose SVG icon components (trivial
@@ -370,7 +381,8 @@ user picked the low-effort/high-value tier to apply immediately:
 
 Deferred (bigger effort, not requested yet — see the improvement list
 in conversation): rate limiting on `/api/auth/*`, request body
-validation (zod/express-validator).
+validation (zod/express-validator). **Done 2026-12-31**, see the last
+entry.
 
 ## Follow-up — helmet, backend test coverage, Vite migration (2026-08-29)
 
@@ -400,6 +412,7 @@ Frontend test coverage was deliberately deferred to after the Vite
 migration (Vitest is the natural fit for a Vite project; setting up
 Jest against the old Vue-CLI/webpack build first would have meant
 reconfiguring the test runner twice) — not done yet as of this entry.
+**Done:** see the next entry.
 
 **Vite migration** (`audiolibrary-frontend`): full replacement of
 `@vue/cli-service`/webpack with Vite. `npm audit` is now 0 findings.
@@ -436,9 +449,11 @@ exists, so a production build still bakes in the base `.env`'s
 `src/config.js`'s intended relative `/api` path for production. Same
 host in dev (masks the issue), would misresolve the API URL if frontend
 and backend ever have different hostnames in production. Add a
-`.env.production` with `VUE_APP_ENV=production` to fix.
+`.env.production` with `VUE_APP_ENV=production` to fix. **Done:** see
+the "Production-mode local run" entry below.
 
 Still deferred: rate limiting on `/api/auth/*`, request body validation.
+**Done 2026-12-31**, see the last entry.
 
 ## Follow-up — frontend test coverage (2026-08-29)
 
@@ -464,7 +479,9 @@ the backend suite both intentionally prioritized business-logic
 coverage over UI coverage given the time available.
 
 Still deferred: rate limiting on `/api/auth/*`, request body
-validation, `.vue` component tests.
+validation, `.vue` component tests. **All done:** component tests on
+2026-08-30 (57cf64c, see `packages/frontend/CLAUDE.md`), the other two
+on 2026-12-31, see the last entry.
 
 ## SendGrid → nodemailer/SMTP (2026-08-29)
 
@@ -480,7 +497,8 @@ unchanged — only the transport underneath it changed. Backend test
 suite updated to mock `nodemailer.createTransport` instead of
 `@sendgrid/mail`; full suite re-verified green (41/41). Not yet
 exercised against a live SMTP server — `.env`'s `SMTP_*` values are
-still empty, same caveat as the R2 credentials above.
+still empty, same caveat as the R2 credentials above. **Done:** verified
+live, see "SMTP credentials verified live" below.
 
 ## Bug: `DB_NAME` silently unused in `connectMongoDB()` (2026-08-29)
 
@@ -544,7 +562,9 @@ visiting `/` with no session logs a `403` and briefly flashes a
 is a `requiresAuth: true` route and the guard's catch branch fires a
 toast on any verify-session failure — not a regression, same thing
 would happen in dev at `:8080`, just cosmetically rough for a fresh
-visitor's first load.
+visitor's first load. **Done:** the toast was removed on 2026-08-29
+(d731e95), and the pointless request behind the `403` on 2026-12-31, see
+the last entry.
 
 ## Bug: signup never sent the verification email (2026-08-29)
 
@@ -566,3 +586,59 @@ to resend). No resend-verification-email flow exists in the app today
 — if this happens, either delete the stray user document directly in
 MongoDB, or look up its `emailToken` directly and build the
 `${FRONTEND_URL}/verify-email/${token}` link by hand.
+
+## Rate limiting, request validation, sort, shortcuts, bulk untag (2026-12-31)
+
+Closes the two long-deferred security items, the last open TOP PRIORITY
+item of `IDEAS.md` and three smaller ones. How the backend parts work is
+in `packages/backend/CLAUDE.md`, the frontend parts in
+`packages/frontend/CLAUDE.md`.
+
+- **Rate limiting** (`express-rate-limit`) on `/api/auth/*`, plus `PUT
+  /api/user/password`. There is no password-reset flow in the app; signup
+  is the only endpoint that sends mail.
+- **Request validation** (`zod`) on every route that takes a body, an id
+  or a search query.
+- **Sort by name/duration** inside folders, on the frontend, saved in
+  `localStorage`.
+- **Keyboard shortcuts**: these already existed but listened on every
+  `keyup`, so typing a space in the search box toggled playback. Up/down
+  now change the volume; they used to change the playback speed.
+- **Bulk untag**: `PUT /api/file/multiple-files/tags/remove`, and a
+  "Remove tags" tab in the bulk tags popup.
+- **Visitors with no session** go to `/login` without a request. Server
+  and network errors toast again (d731e95 had silenced those too).
+
+Bugs found and fixed along the way:
+
+- **Token refresh never worked**: the frontend called
+  `/api/refresh-access-token`, the route is under `/api/auth/`. Every
+  refresh got a 404 and logged the user out once the access token expired.
+- **Auth failures that could crash the process**: a refresh token of a
+  deleted user, or a refresh token sent as an access token, threw inside
+  the `.catch` of `refreshAccessToken`/`authorizationMiddleware`, an
+  unhandled rejection. They now answer 403 and 500.
+- Malformed JSON bodies were logged whole, passwords included.
+
+**Found, not fixed:**
+
+- **Deleting a file reports an error, and deleting a folder with files
+  stops at the first one.** The `post('deleteOne')` hooks in
+  `model/File.js` pass a callback to `deleteMany()`, which Mongoose 9
+  rejects. By then the file is already gone from R2 and the DB, but its
+  bookmarks and shares are left behind. Confirmed with the real model and
+  a stubbed collection; the unit tests mock `deleteOne()`, so they miss it.
+- **Playback position is only saved on pause**: see the resume-position
+  item in `IDEAS.md`.
+- Pressing next on (or finishing) a file shared with you throws in
+  `Home.vue`'s `selectNext`: shared files have no tree index.
+- Upload size limits differ: 2 GB in `FileUpload.vue`, 1.5 GB in the
+  backend's `config.js`.
+- `packages/frontend/TODOs.txt` is still open: when an upload fails, the
+  uploader can't be closed or restarted.
+
+Verified: 183 backend and 121 frontend tests, a clean frontend build, and
+a Playwright pass at desktop and mobile widths against that build served
+by the real backend entry point. The signed-in part used mocked API
+responses; nothing here was run against a real MongoDB or the deployed
+nginx.

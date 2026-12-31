@@ -23,6 +23,17 @@ pairs with `audiolibrary-backend`.
   already (see `DIAGNOSIS.md`, 2026-08-29 fix): fixed by `return`-ing
   the redirect call.
 
+- `src/helpers/sort-files.js` — file order inside folders. Files are
+  sorted **in the store** (`store/modules/tree.js`), not where they are
+  displayed, because `fileIndex` is used everywhere (previous/next, saving
+  progress) and must match the order on screen. Anything that keeps a
+  `fileIndex` around has to look it up again after a re-sort, see
+  `Home.vue`'s `syncCurrentIndexes()`.
+- Player shortcuts live in `AudioPlayer.vue`'s `onKeyDown`: space/enter
+  play/pause, left/right seek, up/down volume. `shouldHandleKey` skips keys
+  meant for a field, a button or an open modal (anything rendering
+  `.backdrop`).
+
 ## Vite migration notes (2026-08-29)
 
 Migrated off Vue CLI/webpack entirely — `npm audit` is now 0 findings
@@ -120,8 +131,8 @@ scrubbing, bookmarks) or the drag handlers in `TreeNavigation.vue` —
 those lean on real browser APIs (`<audio>`, `DataTransfer`) that are
 either unavailable or awkward to fake under jsdom, and are better
 candidates for e2e coverage later than for `mount()`-level tests.
-`AudioPlayer.test.js` is the one exception so far: it covers the sleep
-timer (added 2026-08-30), which is plain component state/timers and
+`AudioPlayer.test.js` is the one exception so far: it covers the keyboard
+shortcuts and the sleep timer (added 2026-08-30), which is plain component state/timers and
 never touches `this.AP` except a guarded `.pause()` call, so it's
 testable by stubbing `wrapper.vm.AP` and driving `vi.useFakeTimers()`
 rather than a real `<audio>` element.
