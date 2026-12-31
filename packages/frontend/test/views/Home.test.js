@@ -1,7 +1,8 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
-import { shallowMount } from '@vue/test-utils';
+import { flushPromises, shallowMount } from '@vue/test-utils';
 import store from '../../src/store';
 import Home from '../../src/views/Home.vue';
+import eventBus from '../../src/plugins/event-bus';
 import FileController from '../../src/controller/file-controller';
 
 vi.mock('../../src/controller/file-controller', () => ({
@@ -76,6 +77,7 @@ describe('Home previous/next', () => {
   test('progress is saved on the playing file, not on whichever took its place', async () => {
     const { vm } = mountHome();
     vm.onFileSelected({ treeIndex: 0, fileIndex: 0 });
+    await flushPromises();
     store.commit('tree/setSortOrder', 'duration-asc');
     FileController.updateMetadata.mockResolvedValue({});
 
@@ -83,5 +85,43 @@ describe('Home previous/next', () => {
 
     const times = store.state.tree.arbol[0].files.map((f) => [f._id, f.metaData.currentTime]);
     expect(times).toEqual([['c', 0], ['a', 15], ['b', 0]]);
+  });
+});
+
+describe('Home position saving', () => {
+  test("goes to the file still playing while the next one's url is loading", async () => {
+    const { vm } = mountHome();
+    FileController.updateMetadata.mockResolvedValue({});
+    vm.onFileSelected({ treeIndex: 0, fileIndex: 0 });
+    await flushPromises();
+
+    FileController.getUrl.mockReturnValue(new Promise(() => {}));
+    vm.onFileSelected({ treeIndex: 0, fileIndex: 1 });
+    await vm.updateCurrentTime({ currentTime: 15 });
+
+    expect(FileController.updateMetadata).toHaveBeenCalledWith('a', 'currentTime', 15);
+    expect(vm.currentFile._id).toBe('b');
+    expect(vm.currentFile.metaData.currentTime).toBe(0);
+  });
+
+  test('is skipped for files shared by someone else', async () => {
+    const { vm } = mountHome();
+    vm.onSharedFileSelected(makeFile('s', 's', 20));
+    await flushPromises();
+    await vm.updateCurrentTime({ currentTime: 15 });
+    expect(FileController.updateMetadata).not.toHaveBeenCalled();
+  });
+
+  test('only a failed periodic save is silent', async () => {
+    const { vm } = mountHome();
+    vm.onFileSelected({ treeIndex: 0, fileIndex: 0 });
+    await flushPromises();
+    FileController.updateMetadata.mockRejectedValue(new Error('offline'));
+    const emit = vi.spyOn(eventBus, '$emit').mockImplementation(() => {});
+
+    await vm.updateCurrentTime({ currentTime: 15, silent: true });
+    expect(emit).not.toHaveBeenCalled();
+    await vm.updateCurrentTime({ currentTime: 15 });
+    expect(emit).toHaveBeenCalledTimes(1);
   });
 });

@@ -186,6 +186,8 @@ import PreviousIcon from "@/components/shared/svg/PreviousIcon.vue";
 import NextIcon from "@/components/shared/svg/NextIcon.vue";
 import MoonIcon from "@/components/shared/svg/MoonIcon.vue";
 
+const POSITION_SAVE_INTERVAL_MS = 10000;
+
 export default {
   name: "AudioPlayer",
   components: {
@@ -229,7 +231,7 @@ export default {
 
       mostrarModal: false,
 
-      timeUpdateCounter: 0,
+      lastPositionSaveAt: 0,
       showNativePlayer: false,
 
       // showResumeModal: true,
@@ -358,14 +360,24 @@ export default {
     // Native audio methods
 
     onTimeupdate(e) {
+      // late event from the previous file's audio
+      if (e.target !== this.AP) return;
+
       const fooredCurrentTime = Math.floor(e.target.currentTime);
       this.setFlooredCurrentTime(fooredCurrentTime);
 
       this.renderProgress();
-      this.timeUpdateCounter++;
-      if (this.timeUpdateCounter === 40) {
-        this.timeUpdateCounter = 0;
-        this.$emit("updateCurrentTime", fooredCurrentTime);
+      // By clock and not by number of events, whose rate depends on the browser.
+      // Paused: only seeking gets here, and it's saved once playback goes on.
+      if (
+        this.status === "PLAYING" &&
+        Date.now() - this.lastPositionSaveAt >= POSITION_SAVE_INTERVAL_MS
+      ) {
+        this.lastPositionSaveAt = Date.now();
+        this.$emit("updateCurrentTime", {
+          currentTime: fooredCurrentTime,
+          silent: true,
+        });
       }
     },
 
@@ -430,11 +442,11 @@ export default {
 
     onPlay() {
       this.status = "PLAYING";
+      this.lastPositionSaveAt = Date.now();
     },
 
     onPause(e, refreshCache = false) {
       this.status = "PAUSED";
-      this.timeUpdateCounter = 0;
       if (this.AP.currentTime !== this.AP.duration)
         this.$emit("updateCurrentTime", {
           currentTime: Math.floor(this.AP.currentTime),
@@ -443,12 +455,9 @@ export default {
     },
 
     onEnded(e) {
-      let updateTime = Math.floor(e.target.currentTime) - this.amountToSkip;
+      const updateTime = Math.floor(e.target.currentTime) - this.amountToSkip;
 
-      this.$emit(
-        "updateCurrentTime",
-        (() => (updateTime <= 0 ? 0 : updateTime))()
-      );
+      this.$emit("updateCurrentTime", { currentTime: Math.max(0, updateTime) });
       this.$emit("fileCompleted");
 
       setTimeout(() => {

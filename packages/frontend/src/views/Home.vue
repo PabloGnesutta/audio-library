@@ -115,6 +115,8 @@ export default {
       audioUrl: '',
       autoplayNextFile: false,
       currentFileIsShared: false,
+      loadedFile: null,
+      loadedFileIsShared: false,
     };
   },
 
@@ -177,22 +179,20 @@ export default {
       this.$refs.audioPlayer.refreshBookmarks();
     },
 
-    async updateCurrentTime({ currentTime, refreshCache }) {
-      if (currentTime > 0 && !this.currentFileIsShared) {
+    // Saves the position of the file whose audio is loaded, which isn't
+    // currentFile while a newly selected file's url is still being fetched.
+    // `silent`: periodic saves, a failed one is made up for by the next.
+    async updateCurrentTime({ currentTime, refreshCache, silent }) {
+      if (currentTime > 0 && this.loadedFile && !this.loadedFileIsShared) {
+        const { _id } = this.loadedFile;
         try {
-          await FileController.updateMetadata(
-            this.currentFile._id,
-            'currentTime',
-            currentTime
-          );
-          this.syncCurrentIndexes();
-          this.updateFileCurrentTimeInTree({
-            currentTime,
-            treeIndex: this.currentTreeIndex,
-            fileIndex: this.currentFileIndex,
-          });
+          await FileController.updateMetadata(_id, 'currentTime', currentTime);
+          const { treeIndex, fileIndex } = TreeHelper.indexesByFileId(_id);
+          if (fileIndex !== -1) {
+            this.updateFileCurrentTimeInTree({ currentTime, treeIndex, fileIndex });
+          }
         } catch (_err) {
-          this.toastError(_err);
+          if (!silent) this.toastError(_err);
         }
       }
       if (refreshCache) {
@@ -229,10 +229,13 @@ export default {
     },
 
     async getFileUrl(file, autoplay = false) {
+      const isShared = this.currentFileIsShared;
       const audioUrlCache = this.filesAudioUrlCache[file._id];
       if (audioUrlCache) {
         this.audioUrl = audioUrlCache;
         this.$nextTick(() => {
+          this.loadedFile = file;
+          this.loadedFileIsShared = isShared;
           this.$refs.audioPlayer.init(autoplay);
         });
         return;
@@ -243,6 +246,8 @@ export default {
         this.audioUrl = url;
         this.filesAudioUrlCache[file._id] = url;
         this.$nextTick(() => {
+          this.loadedFile = file;
+          this.loadedFileIsShared = isShared;
           this.$refs.audioPlayer.init(autoplay);
         });
       } catch (_err) {

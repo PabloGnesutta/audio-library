@@ -620,7 +620,7 @@ Bugs found and fixed along the way:
   unhandled rejection. They now answer 403 and 500.
 - Malformed JSON bodies were logged whole, passwords included.
 
-**Found, not fixed:**
+**Found, not fixed in that pass** (some were later, as noted):
 
 - **Deleting a file reports an error, and deleting a folder with files
   stops at the first one.** The `post('deleteOne')` hooks in
@@ -631,8 +631,12 @@ Bugs found and fixed along the way:
   **Fixed 2026-12-31**: the hooks are async now, with tests on the real
   model (`test/model/File.test.js`). Bookmarks and shares orphaned by
   earlier deletes are still in the DB.
-- **Playback position is only saved on pause**: see the resume-position
-  item in `IDEAS.md`.
+- **Playback position is only saved on pause**: `AudioPlayer.vue` emitted
+  `updateCurrentTime` with a plain number, `Home.vue` expects an object.
+  **Fixed 2026-12-31**: also saved every 10 seconds while playing and at
+  the end. Saves now go to the file whose audio is loaded
+  (`loadedFile`), not to `currentFile`: right after selecting another
+  file, the old one's position could be written to the new one.
 - Pressing next on (or finishing) a file shared with you throws in
   `Home.vue`'s `selectNext`: shared files have no tree index.
 - Upload size limits differ: 2 GB in `FileUpload.vue`, 1.5 GB in the

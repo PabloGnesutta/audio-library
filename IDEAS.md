@@ -21,7 +21,7 @@ Playback & listening experience:
 
 - [x] "Continue listening" / recently played row — File.lastInteraction is already tracked per file but only used for the "last seen" highlight in the tree; a small recently-played strip at the top would be nearly free. _(2026-08-31, 4995ead)_
 
-- [ ] Verify resume-position sync across devices — updateMetadata already persists currentTime per file; worth double-checking this is actually driving cross-device resume, since the plumbing looks already there. _(Checked by reading the code on 2026-12-31: it works only for positions saved on pause. The periodic save while playing, and the one when a file ends, never happen: `AudioPlayer.vue` emits `updateCurrentTime` with a plain number and `Home.vue` expects `{ currentTime }`. Needs that fix.)_
+- [x] Verify resume-position sync across devices — updateMetadata already persists currentTime per file; worth double-checking this is actually driving cross-device resume, since the plumbing looks already there. _(2026-12-31. The position was only being saved on pause; it is now also saved every 10 seconds while playing, and when a file ends. Another device picks it up when it loads the app.)_
 
 
 Bookmarks (already your most distinctive feature):

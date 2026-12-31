@@ -281,3 +281,41 @@ describe('AudioPlayer keyboard shortcuts', () => {
     expect(AP.play).not.toHaveBeenCalled();
   });
 });
+
+describe('AudioPlayer position saving', () => {
+  function playing(wrapper) {
+    // same object the component sees, so that e.target === this.AP
+    wrapper.vm.AP = { currentTime: 0, duration: 600 };
+    wrapper.vm.onPlay();
+    return wrapper.vm.AP;
+  }
+  // timeupdate fires about 4 times per second
+  function play(wrapper, audio, seconds) {
+    for (let i = 0; i < seconds * 4; i++) {
+      vi.advanceTimersByTime(250);
+      audio.currentTime += 0.25;
+      wrapper.vm.onTimeupdate({ target: audio });
+    }
+  }
+
+  test('saves every 10 seconds while playing', () => {
+    const wrapper = mountPlayer();
+    play(wrapper, playing(wrapper), 35);
+    expect(wrapper.emitted('updateCurrentTime')).toEqual(
+      [10, 20, 30].map((currentTime) => [{ currentTime, silent: true }])
+    );
+  });
+
+  test('ignores late events from the previous audio', () => {
+    const wrapper = mountPlayer();
+    playing(wrapper);
+    play(wrapper, { currentTime: 300 }, 15);
+    expect(wrapper.emitted('updateCurrentTime')).toBeUndefined();
+  });
+
+  test('saves a bit before the end when the file ends', () => {
+    const wrapper = mountPlayer();
+    wrapper.vm.onEnded({ target: { currentTime: 600 } });
+    expect(wrapper.emitted('updateCurrentTime')).toEqual([[{ currentTime: 580 }]]);
+  });
+});
