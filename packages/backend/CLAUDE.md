@@ -119,7 +119,8 @@ must be a bare address, the display name goes in `MAIL_APP_NAME`.
 one use (`FileService.deleteFile`/`deleteMultipleFiles`) now calls
 `file.deleteOne()`, and `model/File.js`'s cascade-delete-bookmarks hook
 moved from the removed `'remove'` document middleware to `'deleteOne'`
-document middleware (`{ document: true, query: false }`). If you add
+document middleware (`{ document: true, query: false }`). Those hooks
+must be async: Mongoose 9 queries reject callbacks. If you add
 new document deletion elsewhere, follow the same pattern — `Query`-level
 `deleteOne`/`deleteMany`/`findOneAndDelete` (used everywhere else in
 `helper/*.js`) were never affected by this and need no special handling.

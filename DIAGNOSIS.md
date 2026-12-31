@@ -628,6 +628,9 @@ Bugs found and fixed along the way:
   rejects. By then the file is already gone from R2 and the DB, but its
   bookmarks and shares are left behind. Confirmed with the real model and
   a stubbed collection; the unit tests mock `deleteOne()`, so they miss it.
+  **Fixed 2026-12-31**: the hooks are async now, with tests on the real
+  model (`test/model/File.test.js`). Bookmarks and shares orphaned by
+  earlier deletes are still in the DB.
 - **Playback position is only saved on pause**: see the resume-position
   item in `IDEAS.md`.
 - Pressing next on (or finishing) a file shared with you throws in

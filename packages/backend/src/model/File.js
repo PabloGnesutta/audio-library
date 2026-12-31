@@ -20,12 +20,12 @@ const FileSchema = new Schema({
   lastInteraction: Date
 });
 
-FileSchema.post('deleteOne', { document: true, query: false }, function (doc, next) {
-  this.model('Bookmark').deleteMany({ owner: doc.owner, file: doc._id }, next);
+FileSchema.post('deleteOne', { document: true, query: false }, async function (doc) {
+  await this.model('Bookmark').deleteMany({ owner: doc.owner, file: doc._id });
 });
 
-FileSchema.post('deleteOne', { document: true, query: false }, function (doc, next) {
-  this.model('Share').deleteMany({ fileId: doc._id }, next);
+FileSchema.post('deleteOne', { document: true, query: false }, async function (doc) {
+  await this.model('Share').deleteMany({ fileId: doc._id });
 });
 
 module.exports = mongoose.model('File', FileSchema);
