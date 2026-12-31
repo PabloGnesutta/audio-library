@@ -1,10 +1,5 @@
-function sortByName(array) {
-  array.sort((a, b) => {
-    if (a.name < b.name) return -1;
-    if (a.name > b.name) return 1;
-    return 0;
-  });
-}
+import { getFileSortOrder, setFileSortOrder } from '@/helpers/preferences';
+import { sortFiles } from '@/helpers/sort-files';
 
 function refreshTree(state, { folders, files }) {
   state.arbol = [];
@@ -16,8 +11,7 @@ function refreshTree(state, { folders, files }) {
   // file or editing its tags) every folder is populated up front, same as
   // before.
   if (files) {
-    const sortedFiles = [...files];
-    sortByName(sortedFiles);
+    const sortedFiles = sortFiles(files, state.sortOrder);
 
     state.folders.forEach((folder) => {
       const treeFiles = sortedFiles.filter((file) => {
@@ -40,12 +34,14 @@ export default {
     arbol: [],
     folders: null,
     currentFolder: null,
+    sortOrder: getFileSortOrder(),
   },
 
   getters: {
     arbol: (state) => state.arbol,
     folders: (state) => state.folders,
     currentFolder: (state) => state.currentFolder,
+    sortOrder: (state) => state.sortOrder,
     allTags: (state) => {
       const tags = new Set();
       state.arbol.forEach((item) => {
@@ -80,13 +76,11 @@ export default {
     },
 
     addFileToTree: (state, { treeIndex, file }) => {
-      state.arbol[treeIndex].files.push(file);
-      sortByName(state.arbol[treeIndex].files);
+      const item = state.arbol[treeIndex];
+      item.files = sortFiles([...item.files, file], state.sortOrder);
     },
     setFolderFiles: (state, { treeIndex, files }) => {
-      const sortedFiles = [...files];
-      sortByName(sortedFiles);
-      state.arbol[treeIndex].files = sortedFiles;
+      state.arbol[treeIndex].files = sortFiles(files, state.sortOrder);
       state.arbol[treeIndex].loaded = true;
     },
     updateFileCurrentTimeInTree: (state, { treeIndex, fileIndex, currentTime }) => {
@@ -99,6 +93,17 @@ export default {
 
     setCurrentFolder: (state, payload) => {
       state.currentFolder = payload;
+    },
+
+    // The files are re-sorted in the store itself, not just where they are
+    // displayed, so that every fileIndex (player's previous/next, mutations
+    // above) refers to the order on screen.
+    setSortOrder: (state, sortOrder) => {
+      state.sortOrder = sortOrder;
+      setFileSortOrder(sortOrder);
+      state.arbol.forEach((item) => {
+        item.files = sortFiles(item.files, sortOrder);
+      });
     },
   },
 };

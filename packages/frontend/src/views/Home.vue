@@ -84,6 +84,7 @@ import { mapGetters, mapMutations } from 'vuex';
 import ErrorMixin from '@/plugins/error-mixin';
 import FileController from '@/controller/file-controller';
 import BookmarkController from '@/controller/bookmark-controller';
+import TreeHelper from '@/helpers/TreeHelper';
 import SidebarAndMain from '@/layouts/SidebarAndMain';
 import TreeNavigation from '@/components/tree/TreeNavigation.vue';
 import AudioPlayer from '@/components/audio-player/AudioPlayer.vue';
@@ -184,6 +185,7 @@ export default {
             'currentTime',
             currentTime
           );
+          this.syncCurrentIndexes();
           this.updateFileCurrentTimeInTree({
             currentTime,
             treeIndex: this.currentTreeIndex,
@@ -291,7 +293,20 @@ export default {
       this.getFileUrlAndBookmarks(this.currentFile, playOnSelect);
     },
 
+    // The playing file's position changes when its folder is re-sorted or
+    // gets files added, moved or deleted. If the file itself is gone from the
+    // tree, its last known position is kept.
+    syncCurrentIndexes() {
+      const { treeIndex, fileIndex } = TreeHelper.indexesByFileId(
+        this.currentFile._id
+      );
+      if (fileIndex === -1) return;
+      this.currentTreeIndex = treeIndex;
+      this.currentFileIndex = fileIndex;
+    },
+
     selectPrevious() {
+      this.syncCurrentIndexes();
       const index = this.currentFileIndex - 1;
       if (index >= 0) {
         this.$refs.treeNavigation.openFileWithIndexes(
@@ -304,6 +319,7 @@ export default {
     },
 
     selectNext(auto = false) {
+      this.syncCurrentIndexes();
       const index = this.currentFileIndex + 1;
       if (index < this.arbol[this.currentTreeIndex].files.length) {
         this.autoplayNextFile = auto;

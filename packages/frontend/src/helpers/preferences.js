@@ -1,6 +1,9 @@
+import { DEFAULT_SORT_ORDER, isValidSortOrder } from '@/helpers/sort-files';
+
 const AUTOPLAY_KEY = 'autoplayEnabled';
 const PLAYBACK_RATE_KEY = 'playbackRate';
 const PLAY_ON_SELECT_KEY = 'playOnSelectEnabled';
+const FILE_SORT_ORDER_KEY = 'fileSortOrder';
 
 export function getAutoplayEnabled() {
   const stored = localStorage.getItem(AUTOPLAY_KEY);
@@ -26,4 +29,13 @@ export function getPlaybackRate() {
 
 export function setPlaybackRate(rate) {
   localStorage.setItem(PLAYBACK_RATE_KEY, rate);
+}
+
+export function getFileSortOrder() {
+  const stored = localStorage.getItem(FILE_SORT_ORDER_KEY);
+  return isValidSortOrder(stored) ? stored : DEFAULT_SORT_ORDER;
+}
+
+export function setFileSortOrder(sortOrder) {
+  localStorage.setItem(FILE_SORT_ORDER_KEY, sortOrder);
 }

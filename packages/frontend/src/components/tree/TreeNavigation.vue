@@ -9,6 +9,25 @@
         /></span>
 
         <h3 class="inline-block p-0.5 default">Files</h3>
+
+        <!-- keyup is stopped so the arrow keys don't also drive the player -->
+        <select
+          class="sort-select"
+          aria-label="Sort files by"
+          title="Sort files by"
+          :value="sortOrder"
+          @change="setSortOrder($event.target.value)"
+          @keydown.stop
+          @keyup.stop
+        >
+          <option
+            v-for="option in sortOrderOptions"
+            :key="option.value"
+            :value="option.value"
+          >
+            {{ option.label }}
+          </option>
+        </select>
       </div>
 
       <!-- right -->
@@ -150,6 +169,7 @@ import { mapGetters, mapMutations } from 'vuex';
 import ErrorMixin from '@/plugins/error-mixin';
 import FileController from '@/controller/file-controller';
 import TreeHelper from '@/helpers/TreeHelper';
+import { SORT_ORDER_OPTIONS } from '@/helpers/sort-files';
 
 import ModalBox from '@/components/shared/modal/ModalBox';
 import UploadIcon from '@/components/shared/svg/UploadIcon';
@@ -206,6 +226,7 @@ export default {
       selectedFiles: [],
       filesStatus: {},
       activeTagFilters: [],
+      sortOrderOptions: SORT_ORDER_OPTIONS,
     };
   },
 
@@ -216,6 +237,7 @@ export default {
       _tree: 'tree/arbol',
       currentFolder: 'tree/currentFolder',
       allTags: 'tree/allTags',
+      sortOrder: 'tree/sortOrder',
     }),
   },
 
@@ -234,6 +256,7 @@ export default {
       setFilesTargetFolder: 'fileUpload/setFilesTargetFolder',
       setFilesToUpload: 'fileUpload/setFilesToUpload',
       setFolderFiles: 'tree/setFolderFiles',
+      setSortOrder: 'tree/setSortOrder',
     }),
 
     onFileDragStart(e, originFolder, file) {
@@ -512,7 +535,15 @@ export default {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  // Only the sort select gives way when the sidebar is narrow.
+  .left {
+    min-width: 0;
+    > :not(.sort-select) {
+      flex-shrink: 0;
+    }
+  }
   .tree-header-actions {
+    flex-shrink: 0;
     gap: 0.5rem;
     .icon {
       cursor: pointer;
@@ -522,6 +553,18 @@ export default {
       }
     }
   }
+}
+
+.sort-select {
+  min-width: 0;
+  background: #333;
+  color: var(--color-text);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.4rem;
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 
 .tag-filter-row {

@@ -98,4 +98,44 @@ describe('tree store mutations', () => {
     mutations.setCurrentFolder(state, folder);
     expect(state.currentFolder).toBe(folder);
   });
+
+  test('setSortOrder re-sorts every folder and remembers the choice', () => {
+    localStorage.clear();
+    const state = {
+      ...baseState(),
+      arbol: [
+        { folder: { id: 0 }, files: [{ name: 'Track 10' }, { name: 'Track 2' }] },
+        { folder: { id: 1 }, files: [{ name: 'b' }, { name: 'a' }] },
+      ],
+    };
+
+    mutations.setSortOrder(state, 'name-asc');
+
+    expect(state.sortOrder).toBe('name-asc');
+    expect(state.arbol[0].files.map((f) => f.name)).toEqual(['Track 2', 'Track 10']);
+    expect(state.arbol[1].files.map((f) => f.name)).toEqual(['a', 'b']);
+    expect(localStorage.getItem('fileSortOrder')).toBe('name-asc');
+    localStorage.clear();
+  });
+
+  test('files loaded, added or refreshed later follow the chosen order', () => {
+    const folder = { id: 0 };
+    const short = { name: 'z', duration: 1, folderId: 0 };
+    const medium = { name: 'm', duration: 2, folderId: 0 };
+    const long = { name: 'a', duration: 3, folderId: 0 };
+    const state = {
+      ...baseState(),
+      sortOrder: 'duration-asc',
+      arbol: [{ folder, files: [], loaded: false }],
+    };
+
+    mutations.setFolderFiles(state, { treeIndex: 0, files: [long, short] });
+    expect(state.arbol[0].files).toEqual([short, long]);
+
+    mutations.addFileToTree(state, { treeIndex: 0, file: medium });
+    expect(state.arbol[0].files).toEqual([short, medium, long]);
+
+    mutations.refreshTree(state, { folders: [folder], files: [long, medium, short] });
+    expect(state.arbol[0].files).toEqual([short, medium, long]);
+  });
 });

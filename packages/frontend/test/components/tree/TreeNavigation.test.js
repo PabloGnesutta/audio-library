@@ -1,0 +1,77 @@
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { shallowMount } from '@vue/test-utils';
+import store from '../../../src/store';
+import TreeNavigation from '../../../src/components/tree/TreeNavigation.vue';
+import FileRow from '../../../src/components/tree/FileRow.vue';
+
+vi.mock('../../../src/controller/file-controller', () => ({ default: {} }));
+
+const files = [
+  { _id: 'ten', name: 'Track 10', duration: 5, folderId: 0 },
+  { _id: 'two', name: 'Track 2', duration: 90, folderId: 0 },
+  { _id: 'one', name: 'track 1', duration: 30, folderId: 0 },
+];
+
+// The real store is used on purpose: what matters here is that the rows and
+// the indexes handed to the player come from the same order.
+function mountTree() {
+  return shallowMount(TreeNavigation, {
+    global: {
+      plugins: [store],
+      directives: { 'drop-files': {} },
+    },
+  });
+}
+
+const rowIds = (wrapper) =>
+  wrapper.findAllComponents(FileRow).map((row) => row.props('file')._id);
+
+beforeEach(() => {
+  localStorage.clear();
+  store.commit('tree/setSortOrder', 'default');
+  store.commit('tree/refreshTree', { folders: [{ id: 0, name: 'Desktop' }], files });
+});
+
+describe('TreeNavigation sort control', () => {
+  test('starts on the default order', () => {
+    const wrapper = mountTree();
+    expect(wrapper.find('.sort-select').element.value).toBe('default');
+    expect(rowIds(wrapper)).toEqual(['ten', 'two', 'one']);
+  });
+
+  test('choosing an order re-sorts the rows and stores the choice', async () => {
+    const wrapper = mountTree();
+
+    await wrapper.find('.sort-select').setValue('name-asc');
+    expect(rowIds(wrapper)).toEqual(['one', 'two', 'ten']);
+    expect(localStorage.getItem('fileSortOrder')).toBe('name-asc');
+
+    await wrapper.find('.sort-select').setValue('duration-desc');
+    expect(rowIds(wrapper)).toEqual(['two', 'one', 'ten']);
+  });
+
+  test('opening a row after sorting selects the file that was clicked', async () => {
+    const wrapper = mountTree();
+    await wrapper.find('.sort-select').setValue('duration-asc');
+
+    const row = wrapper.findAllComponents(FileRow)[1];
+    row.vm.$emit('openFile');
+
+    const [{ treeIndex, fileIndex }] = wrapper.emitted('fileSelected')[0];
+    expect(row.props('file')._id).toBe('one');
+    expect(store.state.tree.arbol[treeIndex].files[fileIndex]._id).toBe('one');
+  });
+
+  test('its key events do not reach the player shortcuts on document', async () => {
+    const onKeyUp = vi.fn();
+    document.addEventListener('keyup', onKeyUp);
+    const wrapper = mountTree();
+    document.body.appendChild(wrapper.element);
+
+    await wrapper.find('.sort-select').trigger('keyup', { code: 'ArrowDown' });
+
+    expect(onKeyUp).not.toHaveBeenCalled();
+    document.removeEventListener('keyup', onKeyUp);
+    wrapper.element.remove();
+  });
+});
