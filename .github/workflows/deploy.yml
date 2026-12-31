@@ -4,8 +4,29 @@ on:
   push:
     branches: [main]
 
+# One deploy at a time; a newer push waits for the running one.
+concurrency:
+  group: deploy
+
+permissions:
+  contents: read
+
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: SSH and deploy
@@ -21,7 +42,11 @@ jobs:
             [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
             nvm use 24
             cd ${{ secrets.DEPLOY_PATH }}
-            git pull origin main
+            # npm install can rewrite the lockfile here, which blocks the merge
+            git checkout -- package-lock.json
+            # The commit that was tested, not whatever main is by now
+            git fetch origin main
+            git merge --ff-only ${{ github.sha }}
             npm install
             npm run build
             pm2 restart ${{ secrets.PM2_APP_NAME }}
