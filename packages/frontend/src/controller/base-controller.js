@@ -36,7 +36,7 @@ export function handleResponseError(error) {
 
     const originalRequest = error.config;
     return axios
-      .post(Config.BACKEND_API_URL + '/refresh-access-token', null, config)
+      .post(Config.BACKEND_API_URL + '/auth/refresh-access-token', null, config)
       .then((response) => {
         const newAccessToken = response.data;
         refreshAccessToken(newAccessToken);

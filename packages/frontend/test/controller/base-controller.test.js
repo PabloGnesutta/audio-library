@@ -65,5 +65,12 @@ describe('handleResponseError', () => {
 
     await expect(handleResponseError(originalError)).resolves.toEqual({ data: { ok: true } });
     expect(localStorage.getItem('accessToken')).toBe('new-access-token');
+    // Regression test: this used to miss the /auth prefix, so every refresh
+    // got a 404 and the user was logged out as soon as the access token expired.
+    expect(axios.post).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/auth\/refresh-access-token$/),
+      null,
+      { headers: { Authorization: 'Bearer valid-refresh-token' } }
+    );
   });
 });

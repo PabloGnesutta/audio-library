@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import store from '@/store';
 import AuthController from '@/controller/auth-controller';
+import ErrorMixin from '@/plugins/error-mixin';
 
 const routes = [
   {
@@ -30,20 +31,33 @@ const router = createRouter({
   routes,
 });
 
-router.beforeEach(async (to, from, next) => {
+export async function authGuard(to, from, next) {
   if (to.meta.requiresAuth) {
+    // No session at all: nothing to verify, the backend could only deny it
+    if (!localStorage.getItem('accessToken')) {
+      store.commit('auth/doLogout');
+      return next({ name: 'Login' });
+    }
+
     try {
       const { data } = await AuthController.verifySession();
       const { user, folders, files } = data;
       store.commit('auth/setUser', user);
       store.commit('tree/refreshTree', { folders, files });
     } catch (_err) {
+      // An expired or rejected session just goes to login. Anything else
+      // (server error, no connection) is not expected: say what happened.
+      if (![401, 403].includes(_err.response?.status)) {
+        ErrorMixin.methods.pushToast({ msg: ErrorMixin.methods._formatError(_err) });
+      }
       store.commit('auth/doLogout');
       return next({ name: 'Login' });
     }
   }
 
   next();
-});
+}
+
+router.beforeEach(authGuard);
 
 export default router;
