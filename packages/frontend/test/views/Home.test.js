@@ -86,6 +86,32 @@ describe('Home previous/next', () => {
     const times = store.state.tree.arbol[0].files.map((f) => [f._id, f.metaData.currentTime]);
     expect(times).toEqual([['c', 0], ['a', 15], ['b', 0]]);
   });
+
+  describe.each([
+    ['next', (vm) => vm.selectNext()],
+    ['auto-advance', (vm) => vm.selectNext(true)],
+    ['previous', (vm) => vm.selectPrevious()],
+  ])('%s on a file shared by someone else', (_name, select) => {
+    test('does nothing', () => {
+      const { vm } = mountHome();
+      vm.onSharedFileSelected(makeFile('s', 's', 20));
+
+      expect(() => select(vm)).not.toThrow();
+      expect(vm.currentFile._id).toBe('s');
+    });
+
+    test('ignores indexes left over from an own file', () => {
+      const { vm } = mountHome();
+      vm.onFileSelected({ treeIndex: 0, fileIndex: 1 });
+      vm.onSharedFileSelected(makeFile('s', 's', 20));
+      // Opening a shared file clears these; put them back.
+      vm.currentTreeIndex = 0;
+      vm.currentFileIndex = 1;
+
+      select(vm);
+      expect(vm.currentFile._id).toBe('s');
+    });
+  });
 });
 
 describe('Home position saving', () => {

@@ -639,6 +639,8 @@ Bugs found and fixed along the way:
   file, the old one's position could be written to the new one.
 - Pressing next on (or finishing) a file shared with you throws in
   `Home.vue`'s `selectNext`: shared files have no tree index.
+  **Fixed 2026-12-31**: next, previous and auto-advance do nothing on a
+  shared file.
 - Upload size limits differ: 2 GB in `FileUpload.vue`, 1.5 GB in the
   backend's `config.js`. **Fixed 2026-12-31**: 1.5 GB in both.
 - `packages/frontend/TODOs.txt` is still open: when an upload fails, the

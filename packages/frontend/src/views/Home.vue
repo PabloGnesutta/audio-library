@@ -310,7 +310,9 @@ export default {
       this.currentFileIndex = fileIndex;
     },
 
+    // Shared files aren't in the tree, so they have no previous or next.
     selectPrevious() {
+      if (this.currentFileIsShared) return;
       this.syncCurrentIndexes();
       const index = this.currentFileIndex - 1;
       if (index >= 0) {
@@ -324,6 +326,7 @@ export default {
     },
 
     selectNext(auto = false) {
+      if (this.currentFileIsShared) return;
       this.syncCurrentIndexes();
       const index = this.currentFileIndex + 1;
       if (index < this.arbol[this.currentTreeIndex].files.length) {
