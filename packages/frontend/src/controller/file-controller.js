@@ -64,6 +64,10 @@ class FileController extends BaseController {
     return this.put('/file/multiple-files/tags', { fileIdsList, tags });
   }
 
+  static removeTagsFromMultipleFiles(fileIdsList, tags) {
+    return this.put('/file/multiple-files/tags/remove', { fileIdsList, tags });
+  }
+
   static updateMetadata(_id, param, currentTime) {
     return this.put(`/file/metadata`, { _id, param, value: currentTime });
   }

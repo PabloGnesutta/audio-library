@@ -15,6 +15,7 @@ router.put('/', validate({ body: schemas.updateFile }), fileController.updateFil
 router.delete('/:_id', validate({ params: schemas.fileParams }), fileController.deleteFile);
 router.put('/multiple-files', validate({ body: schemas.updateMultipleFiles }), fileController.updateMultipleFiles);
 router.put('/multiple-files/tags', validate({ body: schemas.tagMultipleFiles }), fileController.addTagsToMultipleFiles);
+router.put('/multiple-files/tags/remove', validate({ body: schemas.tagMultipleFiles }), fileController.removeTagsFromMultipleFiles);
 router.put('/metadata', validate({ body: schemas.updateFileMetadata }), fileController.updateFileMetadata); //should be /:id
 
 module.exports = router;

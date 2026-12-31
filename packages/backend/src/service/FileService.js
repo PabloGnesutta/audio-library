@@ -171,6 +171,15 @@ class FileService {
     }
     return user;
   }
+
+  static async removeTagsFromMultipleFiles(user, { fileIdsList, tags }) {
+    const ids = [...new Set(fileIdsList)];
+    const ownedFiles = await FileHelper.countUserFilesByIds(user, ids);
+    if (ownedFiles !== ids.length) throw new BusinesError("Couldn't find user file");
+
+    await FileHelper.removeTagsFromUserFiles(user, ids, tags);
+    return user;
+  }
 }
 
 module.exports = FileService;

@@ -88,6 +88,17 @@ exports.addTagsToMultipleFiles = async (req, res, next) => {
   }
 };
 
+exports.removeTagsFromMultipleFiles = async (req, res, next) => {
+  console.log('removeTagsFromMultipleFiles', req.body);
+  try {
+    const user = await FileService.removeTagsFromMultipleFiles(req.user, req.body);
+    const response = await UserHelper.clientData(user);
+    res.json(response);
+  } catch (_err) {
+    next(ErrorFactory.create(_err, 'Error while removing tags from multiple files'));
+  }
+};
+
 exports.deleteFile = async (req, res, next) => {
   console.log('deleteFile', req.params);
   try {

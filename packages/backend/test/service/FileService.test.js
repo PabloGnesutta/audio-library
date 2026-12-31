@@ -159,3 +159,24 @@ describe('FileService.addTagsToMultipleFiles', () => {
     ).rejects.toBeInstanceOf(BusinessError);
   });
 });
+
+describe('FileService.removeTagsFromMultipleFiles', () => {
+  test('pulls the tags from the files, all of them owned by the user', async () => {
+    FileHelper.countUserFilesByIds.mockResolvedValue(2);
+    const user = makeUser();
+
+    const result = await FileService.removeTagsFromMultipleFiles(user, { fileIdsList: ['a', 'b', 'a'], tags: ['x', 'y'] });
+
+    expect(FileHelper.countUserFilesByIds).toHaveBeenCalledWith(user, ['a', 'b']);
+    expect(FileHelper.removeTagsFromUserFiles).toHaveBeenCalledWith(user, ['a', 'b'], ['x', 'y']);
+    expect(result).toBe(user);
+  });
+
+  test('throws a BusinessError without touching any file when one does not belong to the user', async () => {
+    FileHelper.countUserFilesByIds.mockResolvedValue(1);
+    await expect(
+      FileService.removeTagsFromMultipleFiles(makeUser(), { fileIdsList: ['a', 'not-mine'], tags: ['x'] })
+    ).rejects.toBeInstanceOf(BusinessError);
+    expect(FileHelper.removeTagsFromUserFiles).not.toHaveBeenCalled();
+  });
+});

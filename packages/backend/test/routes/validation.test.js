@@ -78,6 +78,7 @@ describe('invalid requests get a 400 with a readable string, before any service 
     ['DELETE', '/file/abc', undefined, 'Invalid request: _id must be a valid id'],
     ['PUT', '/file/multiple-files', { fileIdsList: [ID, 'abc'], param: 'completed', value: true }, 'Invalid request: fileIdsList.1 must be a valid id'],
     ['PUT', '/file/multiple-files/tags', { fileIdsList: [ID] }, 'Invalid request: tags is required'],
+    ['PUT', '/file/multiple-files/tags/remove', { fileIdsList: [{ $ne: null }], tags: ['x'] }, 'Invalid request: fileIdsList.0 must be of type string'],
     ['PUT', '/file/metadata', { _id: ID, param: 'currentTime', value: '1' }, 'Invalid request: value must be of type number'],
     ['PUT', '/file/metadata', { _id: ID, param: 'currentTime', value: -1 }, 'Invalid request: value must be at least 0'],
     ['PUT', '/file/multiple-files', { fileIdsList: [ID], param: 'folderId', value: 1.5 }, 'Invalid request: value must be a valid folder id'],
@@ -149,6 +150,23 @@ describe('valid requests reach the services', () => {
     expect(FileService.getUserFilesByFolderId).toHaveBeenCalledWith(user, '0');
     expect((await request('GET', '/file/search?q=a%20b')).status).toBe(200);
     expect(FileService.searchFiles).toHaveBeenCalledWith(user, 'a b');
+  });
+
+  test('tagging and untagging multiple files are separate routes', async () => {
+    const body = { fileIdsList: [ID], tags: ['x'] };
+    FileService.addTagsToMultipleFiles.mockResolvedValue(user);
+    FileService.removeTagsFromMultipleFiles.mockResolvedValue(user);
+    FileService.getUserFiles.mockResolvedValue([]);
+
+    const { status, data } = await request('PUT', '/file/multiple-files/tags/remove', body);
+
+    expect(status).toBe(200);
+    expect(data).toMatchObject({ folders: [], files: [] });
+    expect(FileService.removeTagsFromMultipleFiles).toHaveBeenCalledWith(user, body);
+    expect(FileService.addTagsToMultipleFiles).not.toHaveBeenCalled();
+
+    expect((await request('PUT', '/file/multiple-files/tags', body)).status).toBe(200);
+    expect(FileService.addTagsToMultipleFiles).toHaveBeenCalledWith(user, body);
   });
 
   test('changePassword and shareFolder', async () => {

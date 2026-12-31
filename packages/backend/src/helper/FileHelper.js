@@ -26,6 +26,17 @@ class FileHelper {
     return File.findOne({ owner, _id });
   }
 
+  static countUserFilesByIds(owner, ids) {
+    return File.countDocuments({ owner, _id: { $in: ids } });
+  }
+
+  static removeTagsFromUserFiles(owner, ids, tags) {
+    return File.updateMany(
+      { owner, _id: { $in: ids } },
+      { $pullAll: { tags }, $set: { lastInteraction: new Date() } }
+    );
+  }
+
   static saveFile(file) {
     return file.save();
   }

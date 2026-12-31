@@ -75,3 +75,21 @@ describe('TreeNavigation sort control', () => {
     wrapper.element.remove();
   });
 });
+
+describe('TreeNavigation tag filter', () => {
+  // Otherwise every file stays hidden by a filter whose chip is gone
+  test('drops an active filter once no file has that tag anymore', async () => {
+    const folders = [{ id: 0, name: 'Desktop' }];
+    const file = { _id: 'a', name: 'a', folderId: 0 };
+    store.commit('tree/refreshTree', { folders, files: [{ ...file, tags: ['x', 'y'] }] });
+    const wrapper = mountTree();
+    await wrapper.findAll('.tag-filter-row .tag-chip')[0].trigger('click');
+    await wrapper.findAll('.tag-filter-row .tag-chip')[1].trigger('click');
+    expect(wrapper.vm.activeTagFilters).toEqual(['x', 'y']);
+
+    store.commit('tree/refreshTree', { folders, files: [{ ...file, tags: ['y'] }] });
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.vm.activeTagFilters).toEqual(['y']);
+  });
+});

@@ -8,6 +8,7 @@ vi.mock('../../../../src/controller/file-controller', () => ({
   default: {
     updateFile: vi.fn(),
     addTagsToMultipleFiles: vi.fn(),
+    removeTagsFromMultipleFiles: vi.fn(),
   },
 }));
 
@@ -97,6 +98,66 @@ describe('TagsModal multiple-files mode', () => {
     expect(store.commit).toHaveBeenCalledWith('tree/refreshTree', { folders: ['f'], files: ['x'] });
     expect(wrapper.emitted('tagsAppliedToMultipleFiles')).toBeTruthy();
     expect(wrapper.vm.mode).toBeNull();
+  });
+});
+
+describe('TagsModal removing tags from multiple files', () => {
+  const files = [
+    { _id: 'a', tags: ['spanish', 'podcast'] },
+    { _id: 'b', tags: ['podcast'] },
+    { _id: 'c' },
+  ];
+
+  async function openRemoveTab() {
+    const mounted = mountModal();
+    await mounted.wrapper.vm.promptEditTagsForMultipleFiles(files);
+    await mounted.wrapper.findAll('.mode-switch button')[1].trigger('click');
+    return mounted;
+  }
+
+  test('is only offered when a selected file has tags, and never for a single file', async () => {
+    const { wrapper } = mountModal();
+    await wrapper.vm.promptEditTagsForMultipleFiles([{ _id: 'c' }]);
+    expect(wrapper.find('.mode-switch').exists()).toBe(false);
+
+    wrapper.vm.resetState();
+    await wrapper.vm.promptEditTags({ _id: 'a', name: 'a.mp3', tags: ['podcast'] });
+    expect(wrapper.find('.mode-switch').exists()).toBe(false);
+  });
+
+  test('lists the tags the selected files have, with how many have each', async () => {
+    const { wrapper } = await openRemoveTab();
+    expect(wrapper.text()).toContain('Remove tags from 3 files');
+    expect(wrapper.findAll('.tag-chip').map((chip) => chip.text())).toEqual(['podcast2/3', 'spanish1/3']);
+    expect(wrapper.find('.btn-primary').attributes('disabled')).toBeDefined();
+  });
+
+  test('removes only the chosen tags, refreshes the tree and closes', async () => {
+    FileController.removeTagsFromMultipleFiles.mockResolvedValue({ data: { folders: ['f'], files: ['x'] } });
+    const { wrapper, store } = await openRemoveTab();
+    const [podcast, spanish] = wrapper.findAll('.tag-chip');
+    await podcast.trigger('click');
+    await spanish.trigger('click');
+    await spanish.trigger('click'); // changed my mind
+
+    await wrapper.find('.btn-primary').trigger('click');
+
+    expect(FileController.removeTagsFromMultipleFiles).toHaveBeenCalledWith(['a', 'b', 'c'], ['podcast']);
+    expect(FileController.addTagsToMultipleFiles).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(wrapper.vm.mode).toBeNull());
+    expect(store.commit).toHaveBeenCalledWith('tree/refreshTree', { folders: ['f'], files: ['x'] });
+    expect(wrapper.emitted('tagsRemovedFromMultipleFiles')).toBeTruthy();
+  });
+
+  test('a failed removal keeps the modal and the choice', async () => {
+    FileController.removeTagsFromMultipleFiles.mockRejectedValue(new Error('nope'));
+    const { wrapper, store } = await openRemoveTab();
+    await wrapper.find('.tag-chip').trigger('click');
+    await wrapper.vm.removeTagsFromFiles();
+
+    expect(wrapper.vm.mode).toBe('multiple');
+    expect(wrapper.vm.tagsToRemove).toEqual(['podcast']);
+    expect(store.commit).not.toHaveBeenCalled();
   });
 });
 

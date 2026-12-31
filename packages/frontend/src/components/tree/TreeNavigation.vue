@@ -117,6 +117,7 @@
     <TagsModal
       ref="tagsModal"
       @tagsAppliedToMultipleFiles="onTagsAppliedToMultipleFiles"
+      @tagsRemovedFromMultipleFiles="onTagsAppliedToMultipleFiles"
     />
     <ShareModal ref="shareModal" @multipleFilesShared="onMultipleFilesShared" />
     <BookmarkSearchModal
@@ -239,6 +240,15 @@ export default {
       allTags: 'tree/allTags',
       sortOrder: 'tree/sortOrder',
     }),
+  },
+
+  watch: {
+    // A tag no file has anymore loses its chip, so it couldn't be toggled off
+    allTags(tags) {
+      this.activeTagFilters = this.activeTagFilters.filter((tag) =>
+        tags.includes(tag)
+      );
+    },
   },
 
   mounted() {
