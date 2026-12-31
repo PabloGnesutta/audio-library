@@ -4,6 +4,15 @@ const ErrorFactory = require('../factory/ErrorFactory');
 const UserHelper = require('../helper/UserHelper');
 const BusinessError = require('../exception/BusinessError');
 
+// Only validateToken's rejections carry a status. Anything else (a token of
+// the wrong kind, a database error) must still end in a response: throwing
+// here would be an unhandled rejection, which takes the whole process down.
+function denyAccess(res, error) {
+  if (error.status) return res.status(error.status).json(error.message);
+  console.log(error);
+  res.status(500).json("Error while checking permissions");
+}
+
 exports.signUp =
   (req, res, next) => {
     console.log('signUp', req.body.email);
@@ -56,11 +65,12 @@ exports.authorizationMiddleware =
         return UserHelper.getUserById(decoded.data.userId);
       })
       .then(user => {
+        if (!user) return res.status(403).json("Permission denied");
         req.user = user;
         next();
       })
       .catch(_err => {
-        res.status(_err.status).json(_err.message);
+        denyAccess(res, _err);
       });
   };
 
@@ -98,10 +108,11 @@ exports.refreshAccessToken =
         return UserHelper.getUserById(decoded.userId);
       })
       .then(user => {
+        if (!user) return res.status(403).json("Permission denied");
         const newAccessToken = AuthService.createAccessToken(user, config.accessTokenExpiration);
         return res.json(newAccessToken);
       })
       .catch(_err => {
-        res.status(_err.status).json(_err.message);
+        denyAccess(res, _err);
       });
   };

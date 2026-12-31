@@ -30,14 +30,23 @@ async function startServer({ trustProxy } = {}) {
   });
 }
 
-function request(method, path, { ip, token } = {}) {
+// Enough to pass the validation of every route used here
+const validBody = {
+  email: 'a@b.com',
+  password: 'secret',
+  token: 'email-token',
+  currentPassword: 'secret',
+  newPassword: 'new-secret',
+};
+
+function request(method, path, { ip, token, body = validBody } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (ip) headers['X-Forwarded-For'] = ip;
   if (token) headers.Authorization = `Bearer ${token}`;
   return fetch(`http://127.0.0.1:${server.address().port}${path}`, {
     method,
     headers,
-    body: method === 'GET' ? undefined : JSON.stringify({ email: 'a@b.com' }),
+    body: method === 'GET' ? undefined : JSON.stringify(body),
   });
 }
 
@@ -67,6 +76,13 @@ afterEach(async () => {
 });
 
 describe('POST /api/auth/sesion', () => {
+  test('requests rejected by the validation count too', async () => {
+    await startServer();
+    const body = { email: { $ne: null }, password: 'secret' };
+    expect(await statuses(11, 'POST', '/api/auth/sesion', { body })).toEqual([...repeat(400, 10), 429]);
+    expect(AuthService.login).not.toHaveBeenCalled();
+  });
+
   test('is blocked after 10 failed logins, without reaching the service', async () => {
     await startServer();
     AuthService.login.mockRejectedValue(businessError('Wrong credentials [password]'));

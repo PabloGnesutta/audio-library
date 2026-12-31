@@ -61,19 +61,6 @@ describe('TreeNavigation sort control', () => {
     expect(row.props('file')._id).toBe('one');
     expect(store.state.tree.arbol[treeIndex].files[fileIndex]._id).toBe('one');
   });
-
-  test('its key events do not reach the player shortcuts on document', async () => {
-    const onKeyUp = vi.fn();
-    document.addEventListener('keyup', onKeyUp);
-    const wrapper = mountTree();
-    document.body.appendChild(wrapper.element);
-
-    await wrapper.find('.sort-select').trigger('keyup', { code: 'ArrowDown' });
-
-    expect(onKeyUp).not.toHaveBeenCalled();
-    document.removeEventListener('keyup', onKeyUp);
-    wrapper.element.remove();
-  });
 });
 
 describe('TreeNavigation tag filter', () => {

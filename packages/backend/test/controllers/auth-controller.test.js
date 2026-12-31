@@ -56,6 +56,33 @@ describe('authorizationMiddleware', () => {
   });
 });
 
+describe('authorizationMiddleware, valid token but no usable user', () => {
+  test('responds with 403 when the user no longer exists', async () => {
+    AuthService.validateToken.mockResolvedValue({ data: { userId: 'deleted-user' } });
+    UserHelper.getUserById.mockResolvedValue(null);
+
+    const res = mockRes();
+    const next = jest.fn();
+    authController.authorizationMiddleware({ headers: { authorization: 'Bearer t' } }, res, next);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  test('responds with 500 when given a refresh token, not a crash', async () => {
+    AuthService.validateToken.mockResolvedValue({ userId: 'user-1' });
+
+    const res = mockRes();
+    const next = jest.fn();
+    authController.authorizationMiddleware({ headers: { authorization: 'Bearer t' } }, res, next);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(next).not.toHaveBeenCalled();
+  });
+});
+
 describe('refreshAccessToken', () => {
   // Same regression as above, for the second catch block that had the bug.
   test('responds with the rejection status/message on an invalid refresh token', async () => {
@@ -69,5 +96,30 @@ describe('refreshAccessToken', () => {
 
     expect(res.status).toHaveBeenCalledWith(401);
     expect(res.json).toHaveBeenCalledWith('Token expired');
+  });
+
+  // These used to call res.status(undefined) inside the catch: an unhandled
+  // rejection, which kills the process.
+  test('responds with 403 when the user no longer exists', async () => {
+    AuthService.validateToken.mockResolvedValue({ userId: 'deleted-user' });
+    UserHelper.getUserById.mockResolvedValue(null);
+
+    const res = mockRes();
+    authController.refreshAccessToken({ headers: { authorization: 'Bearer t' } }, res);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(res.status).toHaveBeenCalledWith(403);
+  });
+
+  test('responds with 500 on an error that carries no status', async () => {
+    AuthService.validateToken.mockResolvedValue({ userId: 'user-1' });
+    UserHelper.getUserById.mockRejectedValue(new Error('db down'));
+
+    const res = mockRes();
+    authController.refreshAccessToken({ headers: { authorization: 'Bearer t' } }, res);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).not.toHaveBeenCalledWith('db down');
   });
 });

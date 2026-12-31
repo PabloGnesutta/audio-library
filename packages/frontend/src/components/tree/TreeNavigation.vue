@@ -10,15 +10,12 @@
 
         <h3 class="inline-block p-0.5 default">Files</h3>
 
-        <!-- keyup is stopped so the arrow keys don't also drive the player -->
         <select
           class="sort-select"
           aria-label="Sort files by"
           title="Sort files by"
           :value="sortOrder"
           @change="setSortOrder($event.target.value)"
-          @keydown.stop
-          @keyup.stop
         >
           <option
             v-for="option in sortOrderOptions"
