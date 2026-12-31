@@ -27,17 +27,20 @@ class FileController extends BaseController {
     });
   }
 
-  static async uploadFile(file, config, folderId, duration, { url, key }) {
+  static uploadToStorage(file, url, onUploadProgress) {
     // Direct PUT to the R2 presigned URL -- do not route this through the
     // app's `transport` instance: it injects our own Authorization bearer
     // token and withCredentials, neither of which R2 expects (the signed
     // URL carries its own auth), and an unexpected header here can fail
     // signature validation.
-    await axios.put(url, file, {
+    return axios.put(url, file, {
       headers: { 'Content-Type': file.type },
-      onUploadProgress: config.onUploadProgress,
+      onUploadProgress,
     });
+  }
 
+  // Creates the library entry for a file that is already in storage.
+  static confirmUpload(file, { key, folderId, duration }) {
     return this.post('/file/confirm', {
       key,
       folderId,

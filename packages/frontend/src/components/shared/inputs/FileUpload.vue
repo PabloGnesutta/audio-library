@@ -46,54 +46,61 @@
 
         <div class="files-list relative color-text-dark w-full">
           <div
-            v-for="(file, fileIndex) in files"
-            :key="file.size"
+            v-for="item in items"
+            :key="item.id"
             class="file-row flex items-center justify-between w-full"
-            :class="`status-${filesStatus[file.size]}`"
+            :class="`status-${item.status}`"
           >
-            <span class="file-name"> {{ file.name }} </span>
-            <span v-if="uploading" class="flex items-center">
-              <span v-if="filesStatus[file.size] === 'uploading'"
-                >uploading: {{ filesProgress[file.size] }}% &nbsp;
-              </span>
-              <span v-if="filesStatus[file.size] === 'processing'"
-                >processing &nbsp;
-              </span>
-              <Spinner
-                v-if="
-                  filesStatus[file.size] === 'uploading' ||
-                  filesStatus[file.size] === 'processing'
-                "
-                radius="20"
-              />
+            <span class="file-name">
+              {{ item.file.name }}
+              <span v-if="item.error" class="file-error">{{ item.error }}</span>
             </span>
+            <span v-if="isActive(item)" class="flex items-center">
+              <span v-if="item.status === 'uploading'"
+                >uploading: {{ item.progress }}% &nbsp;
+              </span>
+              <span v-else>processing &nbsp; </span>
+              <Spinner radius="20" />
+            </span>
+            <span v-else-if="item.status === 'uploaded'">uploaded</span>
             <span
-              v-else-if="filesStatus[file.size] !== 'uploaded'"
+              v-else
               class="remove-file-icon"
-              @click="removeFile(fileIndex)"
+              title="Remove from the list"
+              @click="removeFile(item)"
               >&times;</span
-            >
-            <span v-else-if="filesStatus[file.size] === 'uploaded'"
-              >uploaded</span
             >
           </div>
         </div>
+
+        <div v-if="rejectedFiles.length" class="rejected-files">
+          <div>These files can't be uploaded:</div>
+          <ul>
+            <li v-for="(rejected, i) in rejectedFiles" :key="i">
+              {{ rejected.name }}: {{ rejected.reason }}
+            </li>
+          </ul>
+        </div>
+
         <button
           class="btn btn-primary"
           :disabled="noFileSelected || uploading"
           @click.prevent="uploadFiles"
         >
-          {{ noFileSelected ? 'No files selected' : 'Upload Files!' }}
+          {{ uploadButtonText }}
         </button>
       </form>
       <div v-if="minimized" class="minimized-overlay" @click="toggleMinimize">
         <div v-if="uploading">Uploading files: {{ totalProgressPercent }}%</div>
         <div
-          v-else-if="files.length"
+          v-else-if="items.length"
           class="flex items-center justify-between w-full"
         >
-          <span> Selected files: {{ files.length }} </span>
-          <span class="close-icon-minimized" @click="closeModal">&times;</span>
+          <span v-if="failedItems.length" class="failed-count">
+            Failed uploads: {{ failedItems.length }}
+          </span>
+          <span v-else> Selected files: {{ pendingItems.length }} </span>
+          <span class="close-icon-minimized" @click.stop="closeModal">&times;</span>
         </div>
         <div v-else class="w-full text-center">Uploads</div>
       </div>
@@ -106,11 +113,14 @@ import { mapGetters, mapMutations } from 'vuex';
 import ErrorMixin from '@/plugins/error-mixin';
 import FileController from '@/controller/file-controller';
 import FolderSelect from '@/components/shared/inputs/FolderSelect';
+import { readAudioDuration } from '@/helpers/audio-duration';
 
-const maxFileSize = 2 * 1000000000; // Gb
-const maxFileSizeStr = maxFileSize / 1000000000 + 'Gb';
+const gb = 1_073_741_824;
+const maxFileSize = 1.5 * gb; // keep in sync with backend's config.maxFileSize
 const validMimetypes = ['mp3', 'wav', 'mpeg'];
 const maxFilesPerUpload = 100; // keep in sync with backend's config.maxFilesPerUpload
+
+let nextItemId = 0;
 
 export default {
   name: 'FileUpload',
@@ -124,20 +134,44 @@ export default {
       filesToUpload: 'fileUpload/filesToUpload',
     }),
 
+    // What the next click on the upload button sends: new and failed files
+    pendingItems() {
+      return this.items.filter((item) =>
+        ['selected', 'error'].includes(item.status)
+      );
+    },
+
+    failedItems() {
+      return this.items.filter((item) => item.status === 'error');
+    },
+
     noFileSelected() {
-      return this.files.length === 0;
+      return this.pendingItems.length === 0;
+    },
+
+    uploadButtonText() {
+      if (this.uploading) return 'Uploading...';
+      if (this.noFileSelected) return 'No files selected';
+      const onlyRetries = this.failedItems.length === this.pendingItems.length;
+      return onlyRetries ? 'Retry failed files' : 'Upload Files!';
+    },
+
+    totalProgressPercent() {
+      const batch = this.items.filter((item) => this.batchIds.includes(item.id));
+      if (!batch.length) return 0;
+      const sum = batch.reduce((total, item) => total + item.progress, 0);
+      return Math.floor(sum / batch.length);
     },
   },
 
   data() {
     return {
-      files: [],
-      filesStatus: {},
-      filesProgress: {},
-      uploadedFiles: 0,
-      numFilesToUpload: 0,
+      // { id, file, status, progress, error, storageKey }
+      // status: selected -> uploading -> processing -> uploaded | error
+      items: [],
+      rejectedFiles: [],
+      batchIds: [],
       selectedFolder: null,
-      totalProgressPercent: 0,
       uploading: false,
       minimized: false,
     };
@@ -145,7 +179,10 @@ export default {
 
   mounted() {
     this.validateAndAppend(this.filesToUpload);
-    this.selectedFolder = this.filesTargetFolder;
+    // With no target, keep the default that FolderSelect picked when it mounted
+    if (this.filesTargetFolder) {
+      this.selectedFolder = this.filesTargetFolder;
+    }
   },
 
   methods: {
@@ -159,115 +196,128 @@ export default {
       if (this.noFileSelected || this.uploading) {
         return;
       }
-      if (this.files.length > maxFilesPerUpload) {
+      const batch = this.pendingItems;
+      if (batch.length > maxFilesPerUpload) {
         this.pushToast({
-          msg: `You can upload up to ${maxFilesPerUpload} files at once (${this.files.length} selected)`,
+          msg: `You can upload up to ${maxFilesPerUpload} files at once (${batch.length} selected)`,
           success: false,
         });
         return;
       }
-      this.numFilesToUpload = this.files.length;
+      const folderId = this.selectedFolder.id;
       this.uploading = true;
 
-      const folderId = this.selectedFolder.id;
-      const treeIndex = this.tree.findIndex(
-        (item) => item.folder.id == folderId
-      );
-
-      let uploadUrls;
       try {
         // One batched call for every file's signed URL, instead of one
-        // request per file before any of them can start uploading.
-        const { data } = await FileController.getUploadUrls(this.files);
-        uploadUrls = data.urls;
+        // request per file before any of them can start uploading. Files
+        // already in storage (only the confirmation failed) don't need one.
+        const toStore = batch.filter((item) => !item.storageKey);
+        const uploads = new Map();
+        if (toStore.length) {
+          const { data } = await FileController.getUploadUrls(
+            toStore.map((item) => item.file)
+          );
+          toStore.forEach((item, i) => uploads.set(item.id, data.urls[i]));
+        }
+
+        this.batchIds = batch.map((item) => item.id);
+        batch.forEach((item) => {
+          item.status = 'uploading';
+          item.progress = 0;
+          item.error = null;
+        });
+        this.minimized = true;
+
+        await Promise.all(
+          batch.map((item) =>
+            this.uploadItem(item, folderId, uploads.get(item.id))
+          )
+        );
       } catch (_err) {
         this.toastError(_err);
+        return;
+      } finally {
         this.uploading = false;
+      }
+
+      this.onBatchFinished(batch);
+    },
+
+    // Never rejects: a failure is kept in the item, so it can be retried.
+    async uploadItem(item, folderId, upload) {
+      let savedFile;
+      try {
+        const duration = await readAudioDuration(item.file);
+
+        if (!item.storageKey) {
+          await FileController.uploadToStorage(item.file, upload.url, (e) =>
+            this.onProgress(item, e)
+          );
+          item.storageKey = upload.key;
+        }
+
+        item.progress = 100;
+        item.status = 'processing';
+        const { data } = await FileController.confirmUpload(item.file, {
+          key: item.storageKey,
+          folderId,
+          duration,
+        });
+        savedFile = data.file;
+      } catch (_err) {
+        console.warn(`Upload of ${item.file.name} failed`, _err);
+        item.status = 'error';
+        item.error = this.uploadErrorMessage(item, _err);
         return;
       }
 
-      this.files.forEach((file, i) => {
-        // todo: compute duration
-        const objectUrl = URL.createObjectURL(file);
-        const audio = new Audio(objectUrl);
-        audio.ondurationchange = (e) => {
-          var duration = e.target.duration;
-          if (duration == Infinity) {
-            duration = 0;
-          }
-          this.queueUpload(file, folderId, treeIndex, duration, uploadUrls[i]);
-        };
-      });
-
-      this.toggleMinimize();
-    },
-
-    async queueUpload(file, folderId, treeIndex, duration, uploadInfo) {
-      this.filesStatus[file.size] = 'uploading';
-      const config = this.progressConfig(file);
-      try {
-        let { data } = await FileController.uploadFile(
-          file,
-          config,
-          folderId,
-          duration,
-          uploadInfo
-        );
-        this.uploadedFiles++;
-        this.onFileUploaded(data.file, treeIndex);
-        this.filesStatus[file.size] = 'uploaded';
-      } catch (_err) {
-        this.toastError(_err);
-        this.filesStatus[file.size] = 'error';
-      } finally {
+      item.status = 'uploaded';
+      // Looked up now: folders may have changed while the file was uploading
+      const treeIndex = this.tree.findIndex(({ folder }) => folder.id == folderId);
+      if (treeIndex >= 0) {
+        this.addFileToTree({ treeIndex, file: savedFile });
       }
     },
 
-    onFileUploaded(file, treeIndex) {
-      this.addFileToTree({ treeIndex, file });
-      if (this.uploadedFiles >= this.numFilesToUpload) {
-        this.resetState();
+    uploadErrorMessage(item, error) {
+      if (!error.response) {
+        return 'Connection failed';
+      }
+      // Storage answers with XML, only our own API's messages are readable
+      const { data, status } = error.response;
+      return item.storageKey && typeof data === 'string' && data
+        ? data
+        : `Upload failed (${status})`;
+    },
+
+    onProgress(item, { loaded, total }) {
+      if (!total) return;
+      item.progress = Math.round((loaded * 100) / total);
+      if (item.progress >= 100) {
+        item.status = 'processing';
       }
     },
 
-    resetState() {
-      this.uploading = false;
-      this.files = [];
-      this.filesStatus = {};
-      this.filesProgress = {};
-      this.uploadedFiles = 0;
-      this.totalProgressPercent = 0;
-      this.setFilesToUpload(null);
-      this.setFilesTargetFolder(null);
-      document.querySelector('.form').reset();
-    },
-
-    progressConfig(file) {
-      return {
-        onUploadProgress: (e) => {
-          const progress = Math.round((e.loaded * 100) / e.total);
-          this.filesProgress[file.size] = progress;
-          if (progress >= 100) {
-            this.filesStatus[file.size] = 'processing';
-          }
-          this.computeTotalProgress();
-        },
-      };
-    },
-
-    removeFile(index) {
-      this.files.splice(index, 1);
-    },
-
-    computeTotalProgress() {
-      var sumProgress = 0;
-      for (const key in this.filesProgress) {
-        const progress = this.filesProgress[key];
-        sumProgress += progress;
+    onBatchFinished(batch) {
+      const failed = batch.filter((item) => item.status === 'error').length;
+      if (failed) {
+        this.pushToast({
+          msg: `${failed} of ${batch.length} files failed to upload`,
+          success: false,
+        });
       }
-      this.totalProgressPercent = Math.floor(
-        sumProgress / this.numFilesToUpload
-      );
+      // Stay open for failed files and for the ones added during the upload
+      if (this.noFileSelected) {
+        this.closeModal();
+      }
+    },
+
+    isActive(item) {
+      return ['uploading', 'processing'].includes(item.status);
+    },
+
+    removeFile(item) {
+      this.items = this.items.filter(({ id }) => id !== item.id);
     },
 
     dragover(event) {
@@ -290,40 +340,41 @@ export default {
         return;
       }
       this.validateAndAppend(e.target.files);
+      // Otherwise picking a removed file again doesn't fire a change event
+      e.target.value = '';
     },
 
     validateAndAppend(files) {
-      const resultArray = [];
-      const filesArray = this.arrayFromFileList(files);
-      for (const file of filesArray) {
-        const type_mime = file.type.split('/');
-        const type = type_mime[0];
-        const mime = type_mime[1];
-        if (type !== 'audio') {
-          console.log(`file type not allowed: (${file.name})`);
+      this.rejectedFiles = [];
+      for (const file of files) {
+        const reason = this.rejectionReason(file);
+        if (reason) {
+          this.rejectedFiles.push({ name: file.name, reason });
           continue;
         }
-        if (!validMimetypes.includes(mime)) {
-          console.log(`${mime} files are not allowed (${file.name})`);
-          continue;
-        }
-        if (file.size > maxFileSize) {
-          console.log(
-            `${file.name} exceeds maximum file size (${maxFileSizeStr})`
-          );
-          continue;
-        }
-        resultArray.push(file);
+        this.items.push({
+          id: ++nextItemId,
+          file,
+          status: 'selected',
+          progress: 0,
+          error: null,
+          storageKey: null,
+        });
       }
-      this.files = this.files.concat(resultArray);
     },
 
-    arrayFromFileList(fileList) {
-      const files = [];
-      for (const file of fileList) {
-        files.push(file);
+    rejectionReason(file) {
+      const [type, subtype] = file.type.split('/');
+      if (type !== 'audio') {
+        return 'not an audio file';
       }
-      return files;
+      if (!validMimetypes.includes(subtype)) {
+        return `${subtype} files are not supported`;
+      }
+      if (file.size > maxFileSize) {
+        return `larger than ${maxFileSize / gb} GB`;
+      }
+      return null;
     },
 
     toggleMinimize() {
@@ -335,6 +386,7 @@ export default {
         this.minimized = true;
       } else {
         this.setFilesToUpload(null);
+        this.setFilesTargetFolder(null);
       }
     },
   },
@@ -417,6 +469,9 @@ export default {
   &:hover {
     background-color: #45ff83;
   }
+  .failed-count {
+    color: #8f1414;
+  }
   .close-icon-minimized {
     font-size: 1.5rem;
     font-weight: bold;
@@ -484,6 +539,14 @@ export default {
     cursor: default;
     .file-name {
       padding: 0.75rem;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .file-error {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: normal;
+      color: #8f1414;
     }
     &:hover .file-name {
       font-weight: bold;
@@ -497,12 +560,21 @@ export default {
       }
     }
     &.status-error {
-      background-color: red;
+      background-color: #ffc9c9;
     }
     &.status-uploaded {
       background-color: #a4e6e6;
     }
   }
+}
+
+.rejected-files {
+  margin-top: 0.5rem;
+  max-height: 20vh;
+  overflow-y: auto;
+  font-size: 0.9rem;
+  color: #8f1414;
+  overflow-wrap: anywhere;
 }
 
 .btn {
