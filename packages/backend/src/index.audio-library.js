@@ -7,7 +7,11 @@ const express = require('express'),
   helmet = require('helmet'),
   app = express(),
   publicPath = path.join(__dirname, '../', '__client-app-build'),
-  { connect } = require('mongoose');
+  { connect } = require('mongoose'),
+  { parseTrustProxy } = require('./helper/TrustProxyHelper');
+
+// Decides what req.ip is, which the rate limiters count by.
+app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 
 // CSP is left off: the audio player streams from an external R2 origin and,
 // in dev, the frontend calls this API cross-origin -- helmet's default CSP
