@@ -158,8 +158,6 @@ export default {
     },
 
     openAddBookmarkModal() {
-      this.setAvoidKeyListeners(true);
-
       const time = this.currentTime;
       const bookmark = this.bookmarks.find((b) => b.time === time);
       if (bookmark) {
@@ -167,6 +165,7 @@ export default {
         return;
       }
 
+      this.setAvoidKeyListeners(true);
       this.showAddBookmarkModal = true;
     },
 

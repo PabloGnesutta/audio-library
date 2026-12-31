@@ -133,3 +133,151 @@ describe('AudioPlayer sleep timer', () => {
     expect(wrapper.vm.AP.pause).not.toHaveBeenCalled();
   });
 });
+
+describe('AudioPlayer keyboard shortcuts', () => {
+  let wrapper;
+  let extra;
+
+  function mountLoaded() {
+    wrapper = mount(AudioPlayer, {
+      attachTo: document.body,
+      props: { audioUrl: '', fileName: 'lecture.mp3', fileType: 'audio/mpeg', startAt: 0, bookmarks: [] },
+      global: { plugins: [makeStore()] },
+    });
+    wrapper.vm.AP = { play: vi.fn(), pause: vi.fn(), currentTime: 100, duration: 1000, volume: 1 };
+    wrapper.vm.loadedData = true;
+    return wrapper.vm.AP;
+  }
+
+  function press(code, { target = document.body, ...options } = {}) {
+    const event = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true, ...options });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  function addElement(html) {
+    extra = document.createElement('div');
+    extra.innerHTML = html;
+    document.body.appendChild(extra);
+    return extra.firstElementChild;
+  }
+
+  afterEach(() => {
+    wrapper.unmount();
+    extra?.remove();
+    extra = null;
+  });
+
+  test('space toggles play/pause and prevents the page scroll', () => {
+    const AP = mountLoaded();
+
+    expect(press('Space').defaultPrevented).toBe(true);
+    expect(AP.play).toHaveBeenCalledTimes(1);
+
+    wrapper.vm.status = 'PLAYING';
+    press('Space');
+    expect(AP.pause).toHaveBeenCalledTimes(1);
+  });
+
+  test('holding space toggles only once, still without scrolling', () => {
+    const AP = mountLoaded();
+    press('Space');
+    expect(press('Space', { repeat: true }).defaultPrevented).toBe(true);
+    expect(AP.play).toHaveBeenCalledTimes(1);
+    expect(AP.pause).not.toHaveBeenCalled();
+  });
+
+  test('left/right seek by the same amount as the buttons', () => {
+    const AP = mountLoaded();
+    press('ArrowRight');
+    expect(AP.currentTime).toBe(120);
+    press('ArrowLeft');
+    press('ArrowLeft');
+    expect(AP.currentTime).toBe(80);
+  });
+
+  test('up/down change the volume, clamped to 0..1, and show it while lowered', async () => {
+    const AP = mountLoaded();
+    press('ArrowUp');
+    expect(AP.volume).toBe(1);
+    expect(wrapper.find('.volume-level').exists()).toBe(false);
+
+    for (let i = 0; i < 3; i++) press('ArrowDown');
+    await wrapper.vm.$nextTick();
+    expect(AP.volume).toBe(0.7);
+    expect(wrapper.find('.volume-level').text()).toBe('Vol 70%');
+
+    for (let i = 0; i < 20; i++) press('ArrowDown');
+    expect(AP.volume).toBe(0);
+  });
+
+  test('the volume carries over to the next file', () => {
+    mountLoaded();
+    press('ArrowDown');
+    wrapper.vm.init();
+    expect(wrapper.vm.AP.volume).toBe(0.9);
+  });
+
+  test('space on a focused player control clicks that control', () => {
+    const AP = mountLoaded();
+    const forwardButton = wrapper.findAll('.control-icon')[3].element;
+    press('Space', { target: forwardButton });
+    expect(AP.currentTime).toBe(120);
+    expect(AP.play).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['<input type="text" />', 'Space'],
+    ['<input type="range" />', 'ArrowLeft'],
+    ['<textarea></textarea>', 'ArrowUp'],
+    ['<select></select>', 'ArrowDown'],
+    ['<div contenteditable="true"></div>', 'Space'],
+    ['<button></button>', 'Space'],
+    ['<a href="#"></a>', 'Space'],
+  ])('focus on %s keeps %s for itself', (html, code) => {
+    const AP = mountLoaded();
+    expect(press(code, { target: addElement(html) }).defaultPrevented).toBe(false);
+    expect(AP).toMatchObject({ currentTime: 100, volume: 1 });
+    expect(AP.play).not.toHaveBeenCalled();
+  });
+
+  test('arrows still work while a button is focused', () => {
+    const AP = mountLoaded();
+    press('ArrowRight', { target: addElement('<button></button>') });
+    expect(AP.currentTime).toBe(120);
+  });
+
+  test.each([
+    ['a modal is open', () => addElement('<div class="backdrop"></div>'), {}],
+    ['a modifier key is held', () => {}, { ctrlKey: true }],
+    ['something else listens to keys', () => { wrapper.vm.$store.state.avoidKeyListeners = true; }, {}],
+    ['no file is loaded', () => { wrapper.vm.loadedData = false; }, {}],
+  ])('ignored when %s', (_name, setup, options) => {
+    const AP = mountLoaded();
+    setup();
+    expect(press('Space', options).defaultPrevented).toBe(false);
+    expect(press('ArrowRight', options).defaultPrevented).toBe(false);
+    expect(AP.play).not.toHaveBeenCalled();
+    expect(AP.currentTime).toBe(100);
+  });
+
+  test('ignored when the event was already handled', () => {
+    const AP = mountLoaded();
+    const input = addElement('<div></div>');
+    input.addEventListener('keydown', (e) => e.preventDefault());
+    press('Space', { target: input });
+    expect(AP.play).not.toHaveBeenCalled();
+  });
+
+  test('other keys are left alone', () => {
+    mountLoaded();
+    expect(press('KeyA').defaultPrevented).toBe(false);
+  });
+
+  test('the listener is removed on unmount', () => {
+    const AP = mountLoaded();
+    wrapper.unmount();
+    press('Space');
+    expect(AP.play).not.toHaveBeenCalled();
+  });
+});

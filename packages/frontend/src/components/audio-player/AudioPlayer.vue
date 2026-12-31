@@ -75,6 +75,14 @@
           <MoonIcon width="16" />
           <span v-if="sleepTimerMinutes">{{ sleepTimerRemainingDisplay }}</span>
         </div>
+
+        <!-- Volume only changes with the up/down keys: show it when it's lowered -->
+        <span
+          v-if="volume < 1"
+          class="volume-level color-3 select-none"
+          title="Volume (up/down arrow keys)"
+          >Vol {{ Math.round(volume * 100) }}%</span
+        >
       </div>
 
       <!-- BUTTONS -->
@@ -211,6 +219,7 @@ export default {
       loadedData: false,
       pendingAutoplay: false,
       volume: 1,
+      volumeStep: 0.1,
       playbackRate: 1,
 
       amountToSkip: 20,
@@ -245,12 +254,12 @@ export default {
   },
 
   beforeUnmount() {
-    document.removeEventListener("keyup", this.onKeyUp);
+    document.removeEventListener("keydown", this.onKeyDown);
     this.clearSleepTimerInterval();
   },
 
   mounted() {
-    document.addEventListener("keyup", this.onKeyUp);
+    document.addEventListener("keydown", this.onKeyDown);
     eventBus.$on("setCurrentTime", this.setCurrentTimeOnEvent);
   },
 
@@ -281,6 +290,7 @@ export default {
       audio.ondurationchange = this.onDurationChange;
       audio.onprogress = this.onProgress;
       audio.type = this.fileType;
+      audio.volume = this.volume;
       audio.src = this.audioUrl;
       this.AP = audio;
     },
@@ -294,17 +304,18 @@ export default {
       }
     },
 
-    onKeyUp(e) {
-      if (this.avoidKeyListeners) {
-        return;
-      }
+    onKeyDown(e) {
+      if (!this.shouldHandleKey(e)) return;
 
       const code = e.code;
       if (this.clickTriggers.includes(code)) {
-        if (document.activeElement.classList.contains("control-icon")) {
-          document.activeElement.click();
-        } else {
-          this.togglePlayPause();
+        // a held key must not toggle over and over
+        if (!e.repeat) {
+          if (e.target.classList.contains("control-icon")) {
+            e.target.click();
+          } else {
+            this.togglePlayPause();
+          }
         }
       } else {
         switch (code) {
@@ -315,15 +326,33 @@ export default {
             this.forward();
             break;
           case "ArrowUp":
-            this.speedUp();
+            this.changeVolume(this.volumeStep);
             break;
           case "ArrowDown":
-            this.speedDown();
+            this.changeVolume(-this.volumeStep);
             break;
           default:
-            console.log(code);
+            return;
         }
       }
+      // only for handled keys: avoids scrolling the page
+      e.preventDefault();
+    },
+
+    shouldHandleKey(e) {
+      if (this.avoidKeyListeners || !this.loadedData) return false;
+      if (e.defaultPrevented) return false;
+      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return false;
+      // ModalBox and FileUpload both render a .backdrop while open
+      if (document.querySelector(".backdrop")) return false;
+
+      const usesAnyKey =
+        'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+      if (e.target.closest(usesAnyKey)) return false;
+
+      return !(
+        this.clickTriggers.includes(e.code) && e.target.closest("button, a[href]")
+      );
     },
 
     // Native audio methods
@@ -453,6 +482,12 @@ export default {
       this.playbackRate = 1;
       this.AP.playbackRate = this.playbackRate;
       setPlaybackRate(this.playbackRate);
+    },
+
+    changeVolume(delta) {
+      const volume = Math.round((this.volume + delta) * 100) / 100;
+      this.volume = Math.min(1, Math.max(0, volume));
+      this.AP.volume = this.volume;
     },
 
     // Sleep Timer
@@ -921,6 +956,10 @@ $dotSize: 20px;
   font-size: 0.5rem;
   font-weight: bold;
   transform: translate(-50%, -50%);
+}
+
+.volume-level {
+  font-size: 0.9rem;
 }
 
 .sleep-timer {
