@@ -30,8 +30,8 @@
         </button>
       </div>
 
-      <div class="buttons">
-        <div class="btn btn-secondary" @click="resetState">Cancel</div>
+      <div class="dialog-buttons">
+        <button type="button" class="btn btn-secondary" @click="resetState">Cancel</button>
         <button
           class="btn btn-primary"
           :disabled="loading || !tagsToRemove.length"
@@ -64,8 +64,8 @@
         <option v-for="tag in allTags" :key="tag" :value="tag" />
       </datalist>
 
-      <div class="buttons">
-        <div class="btn btn-secondary" @click="resetState">Cancel</div>
+      <div class="dialog-buttons">
+        <button type="button" class="btn btn-secondary" @click="resetState">Cancel</button>
         <button class="btn btn-primary" :disabled="loading" @click="save">
           {{ mode === 'multiple' ? 'Apply tags' : 'Save' }}
         </button>
@@ -223,97 +223,81 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
-.tags-modal {
-  min-height: 200px;
-  padding: 1rem 0;
-}
-
+<style lang="scss" scoped>
 .tags-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
   min-height: 2rem;
 }
 
-.no-tags {
-  color: rgba(255, 255, 255, 0.4);
+.no-tags,
+.hint {
+  color: var(--text-muted);
+}
+
+.hint {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
 }
 
 .tag-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  background-color: rgba(255, 255, 255, 0.1);
-  border-radius: 999px;
-  padding: 0.25rem 0.75rem;
-  font-size: 0.9rem;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 0.75rem;
+  font-size: var(--text-sm);
 
   .remove {
-    font-weight: bold;
+    padding: 0 var(--space-1);
+    font-size: var(--text-lg);
+    line-height: 1;
+    color: var(--text-muted);
+    cursor: pointer;
     &:hover {
-      color: var(--color-2);
+      color: var(--danger);
     }
   }
 }
 
 .mode-switch {
-  gap: 0.5rem;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
   button {
     flex: 1;
-    padding: 0.6rem;
+    min-height: var(--tap);
     border: none;
-    border-bottom: 2px solid transparent;
+    border-bottom: 2px solid var(--border);
     background: transparent;
-    color: rgba(255, 255, 255, 0.55);
-    font-size: 0.95rem;
+    color: var(--text-muted);
     cursor: pointer;
     &.active {
-      color: var(--color-text);
-      border-color: var(--color-1);
+      color: var(--text);
+      border-color: var(--accent);
     }
   }
 }
 
-.hint {
-  margin: 0 0 0.75rem;
-  color: rgba(255, 255, 255, 0.55);
-  font-size: 0.9rem;
-}
-
 .tag-chip.removable {
-  border: 1px solid transparent;
-  color: inherit;
   max-width: 100%;
+  min-height: 40px;
+  border: 1px solid transparent;
+  cursor: pointer;
   .tag-name {
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .count {
-    opacity: 0.55;
-    font-size: 0.8em;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
   }
   &.marked {
-    border-color: var(--color-2);
+    border-color: var(--danger);
     .tag-name {
       text-decoration: line-through;
     }
-  }
-}
-
-input {
-  width: 100%;
-  font-size: 1rem;
-}
-
-.buttons {
-  display: flex;
-  gap: 1em;
-  margin-top: 1.5rem;
-  .btn {
-    border-radius: 6px;
-    text-align: center;
   }
 }
 </style>

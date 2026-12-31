@@ -2,15 +2,15 @@
   <div>
     <ModalBox
       v-if="creatingFolder"
-      title="Create new folder"
+      title="New folder"
       evitar-cierre="true"
       @cerrarModal="resetState"
     >
       <form class="flex flex-col">
-        <label class="base-label">Folder Name:</label>
-        <input ref="inputCreateFolder" v-model="folderName" type="text" />
+        <label class="base-label" for="new-folder-name">Folder name</label>
+        <input id="new-folder-name" ref="inputCreateFolder" v-model="folderName" type="text" />
         <button class="btn btn-primary" @click.prevent="addFolder">
-          Create Folder
+          Create folder
         </button>
       </form>
     </ModalBox>
@@ -70,12 +70,8 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
-form {
-  max-width: 600px;
-  margin: auto;
-  button {
-    margin-top: 1.5rem;
-  }
+<style lang="scss" scoped>
+.btn {
+  margin-top: var(--space-4);
 }
 </style>

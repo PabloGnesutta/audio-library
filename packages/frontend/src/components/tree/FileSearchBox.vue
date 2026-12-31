@@ -1,10 +1,11 @@
 <template>
   <div class="file-search">
     <input
+      aria-label="Search files"
       v-model="query"
       type="text"
       class="file-search-input"
-      placeholder="Search files..."
+      placeholder="Search files"
       @input="onQueryChange"
     />
     <div v-if="query.trim()" class="results-list">
@@ -78,50 +79,48 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .file-search {
   position: relative;
-  padding: 0.5rem 1rem;
-}
-
-.file-search-input {
-  width: 100%;
-  font-size: 0.95rem;
+  padding: 0 var(--space-3) var(--space-2);
 }
 
 .results-list {
   position: absolute;
-  left: 1rem;
-  right: 1rem;
+  left: var(--space-3);
+  right: var(--space-3);
   top: 100%;
   z-index: 11;
-  background: #333;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: var(--radius-sm);
-  max-height: 300px;
+  max-height: 50vh;
   overflow-y: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
 }
 
 .status {
-  opacity: 0.6;
-  padding: 0.5rem 1rem;
+  padding: var(--space-3);
+  color: var(--text-muted);
 }
 
 .result-row {
-  padding: 0.6rem 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: var(--space-2) var(--space-3);
+  overflow-wrap: anywhere;
+  &:not(:last-child) {
+    border-bottom: 1px solid var(--border);
+  }
   &:hover {
-    color: var(--color-2);
+    background: var(--surface-3);
   }
 }
 
 .result-name {
-  font-weight: bold;
+  font-weight: 500;
 }
 
 .result-meta {
-  opacity: 0.6;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 </style>

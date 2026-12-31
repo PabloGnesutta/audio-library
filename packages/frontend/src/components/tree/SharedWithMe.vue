@@ -1,43 +1,55 @@
 <template>
   <div v-if="incoming.length" class="shared-with-me">
-    <h4 class="section-title select-none">Shared with me</h4>
+    <h3 class="section-title select-none">Shared with me</h3>
 
-    <div v-for="s in incoming" :key="s._id" class="shared-item">
+    <div v-for="s in incoming" :key="s._id">
       <!-- file share -->
-      <div
+      <button
         v-if="s.resourceType === 'file'"
-        class="shared-file-row pointer"
+        type="button"
+        class="shared-row"
         @click="openFile(s.fileId)"
       >
-        <span class="flex-1 file-name">{{ s.fileId.name }}</span>
-        <span class="from select-none">from {{ s.owner.name || s.owner.email }}</span>
-      </div>
+        <HeadphonesIcon width="20" />
+        <span class="text">
+          <span class="name">{{ s.fileId.name }}</span>
+          <span class="from">From {{ s.owner.name || s.owner.email }}</span>
+        </span>
+      </button>
 
       <!-- folder share -->
-      <div v-else class="shared-folder">
-        <div class="shared-file-row pointer" @click="toggleFolder(s)">
-          <span class="flex-1 file-name"
-            >{{ expandedShareId === s._id ? '▾' : '▸' }} {{ s.folderName || 'Folder' }}</span
-          >
-          <span class="from select-none">from {{ s.owner.name || s.owner.email }}</span>
-        </div>
-        <div v-if="expandedShareId === s._id" class="shared-folder-files">
-          <p v-if="!folderFiles[s._id]" class="loading select-none">Loading...</p>
-          <p v-else-if="!folderFiles[s._id].length" class="loading select-none">
+      <template v-else>
+        <button
+          type="button"
+          class="shared-row"
+          :aria-expanded="expandedShareId === s._id"
+          @click="toggleFolder(s)"
+        >
+          <FolderOpenIcon v-if="expandedShareId === s._id" width="20" />
+          <FolderIcon v-else width="20" />
+          <span class="text">
+            <span class="name">{{ s.folderName || 'Folder' }}</span>
+            <span class="from">From {{ s.owner.name || s.owner.email }}</span>
+          </span>
+        </button>
+        <template v-if="expandedShareId === s._id">
+          <p v-if="!folderFiles[s._id]" class="note select-none">Loading...</p>
+          <p v-else-if="!folderFiles[s._id].length" class="note select-none">
             No files in this folder
           </p>
           <template v-else>
-            <div
+            <button
               v-for="file in folderFiles[s._id]"
               :key="file._id"
-              class="shared-file-row nested pointer"
+              type="button"
+              class="shared-row nested"
               @click="openFile(file)"
             >
-              <span class="file-name">{{ file.name }}</span>
-            </div>
+              <span class="name">{{ file.name }}</span>
+            </button>
           </template>
-        </div>
-      </div>
+        </template>
+      </template>
     </div>
   </div>
 </template>
@@ -46,10 +58,14 @@
 import { mapGetters, mapMutations } from 'vuex';
 import ErrorMixin from '@/plugins/error-mixin';
 import ShareController from '@/controller/share-controller';
+import FolderIcon from '@/components/shared/svg/FolderIcon';
+import FolderOpenIcon from '@/components/shared/svg/FolderOpenIcon';
+import HeadphonesIcon from '@/components/shared/svg/HeadphonesIcon';
 
 export default {
   name: 'SharedWithMe',
   mixins: [ErrorMixin],
+  components: { FolderIcon, FolderOpenIcon, HeadphonesIcon },
 
   data() {
     return {
@@ -105,45 +121,72 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .shared-with-me {
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
 }
 
 .section-title {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  opacity: 0.6;
-  margin-bottom: 0.5rem;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
-.shared-file-row {
+.shared-row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 0.35rem 0;
-
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-1) var(--space-3);
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  svg {
+    flex-shrink: 0;
+    color: var(--text-muted);
+  }
   &.nested {
-    padding-left: 1.25rem;
+    min-height: var(--tap);
+    padding-left: 52px;
   }
-
-  .from {
-    font-size: 0.75rem;
-    opacity: 0.5;
-    margin-left: 0.5rem;
-  }
-
   &:hover {
-    color: var(--color-2);
+    background: var(--surface-2);
+  }
+  &:focus-visible {
+    outline-offset: -2px;
   }
 }
 
-.shared-folder-files {
-  .loading {
-    padding-left: 1.25rem;
-    opacity: 0.5;
-    font-size: 0.85rem;
-  }
+.text {
+  min-width: 0;
+}
+
+.name,
+.from {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font-size: 0.9375rem;
+}
+
+.from {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.note {
+  padding: var(--space-2) var(--space-3) var(--space-2) 52px;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 </style>

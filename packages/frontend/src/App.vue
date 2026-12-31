@@ -1,7 +1,9 @@
 <template>
-  <div id="app">
+  <div class="app-shell">
     <Header :user="user" />
-    <router-view />
+    <div class="app-view">
+      <router-view />
+    </div>
     <Toast />
   </div>
 </template>
@@ -39,10 +41,18 @@ export default {
 </script>
 
 
-<style lang="scss">
-#app {
-  font-family: Avenir, Helvetica, Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+<style lang="scss" scoped>
+// The app fills the screen and each area scrolls on its own, so the header
+// and the navigation are always at hand.
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.app-view {
+  flex: 1;
+  min-height: 0;
 }
 </style>

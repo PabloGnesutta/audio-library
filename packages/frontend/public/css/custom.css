@@ -1,68 +1,155 @@
+html {
+  color-scheme: dark;
+}
+
 body {
-  background-color: var(--body-bg);
-  color: #f3f3f3;
+  background-color: var(--surface-0);
+  color: var(--text);
   font-family: var(--font-sans);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Form elements don't inherit the font on their own */
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Fields. 1rem is also the minimum that stops iOS zooming in on focus */
+
+input:not([type="checkbox"]):not([type="file"]),
+textarea {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0.625rem 0.75rem;
+  font-size: var(--text-base);
+  color: var(--text);
+  background: var(--surface-0);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+input:not([type="checkbox"]):not([type="file"]):focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent);
 }
 
 /* Button */
 
 .btn {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   width: 100%;
-  padding: 1em;
-  font-size: 1rem;
-  border: none;
+  min-height: 48px;
+  padding: 0.625rem var(--space-3);
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-align: center;
   cursor: pointer;
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-sm);
-  transition: background-color 0.2s ease-out, box-shadow 0.2s ease-out;
-  border: 2px solid transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition: background-color 0.2s ease-out, border-color 0.2s ease-out;
 }
 
-.btn:not(:disabled):not(.disabled):hover {
-  box-shadow: var(--shadow-md);
-}
-
-.btn:focus {
-  outline: none;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-}
-
-.btn.disabled,
 .btn:disabled,
-input:disabled,
-input.disabled {
+input:disabled {
   cursor: default;
 }
 
-/* Primary */
-
 .btn-primary {
-  color: white;
-  font-weight: bold;
-  background-color: var(--color-3);
+  color: var(--on-accent);
+  background-color: var(--accent);
 }
 
-.btn-primary:not(:disabled):not(.disabled):hover {
-  background-color: teal;
+.btn-primary:not(:disabled):hover {
+  background-color: var(--accent-hover);
 }
 
-.btn-primary:disabled,
-.btn-primary.disabled {
-  background: #959595;
-  color: #eeeeee;
+.btn-primary:disabled {
+  background: var(--surface-3);
+  color: var(--text-muted);
 }
-
-/* Secondary */
 
 .btn-secondary {
-  color: var(--color-1);
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  background-color: var(--btn-secondary-bg);
-  transition: border-color 0.2s ease-out, background-color 0.2s ease-out;
+  color: var(--text);
+  border-color: var(--border-strong);
+  background-color: transparent;
 }
 
-.btn-secondary:not(:disabled):not(.disabled):hover {
-  border-color: var(--color-1);
-  background-color: var(--btn-secondary-hover-bg);
+.btn-secondary:not(:disabled):hover {
+  background-color: var(--surface-3);
+}
+
+/* Icon button: small icon, full-size touch target */
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--tap);
+  height: var(--tap);
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background-color 0.15s ease-out, color 0.15s ease-out;
+}
+
+.icon-btn:hover {
+  color: var(--text);
+  background-color: var(--surface-3);
+}
+
+/* Buttons row at the bottom of a dialog */
+
+.dialog-buttons {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.tag-chip {
+  display: inline-block;
+  background-color: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  border-radius: var(--radius-full);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
 }

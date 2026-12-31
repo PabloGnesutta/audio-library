@@ -73,30 +73,25 @@ describe('FileRow', () => {
     expect(wrapper.emitted('openFile')).toBeFalsy();
   });
 
-  test('shows a single disabled edit placeholder and no per-row action icons', async () => {
+  // Actions live in the bar shown while files are selected, so that the row
+  // leaves its width to the name.
+  test('has no per-row action icons', () => {
     const wrapper = mount(FileRow, { props: { file: makeFile() } });
-    const icons = wrapper.findAll('.right .icon');
-
-    expect(icons).toHaveLength(1);
-    expect(icons[0].classes()).toContain('disabled');
-    expect(wrapper.emitted('openFileTagsMenu')).toBeFalsy();
-    expect(wrapper.emitted('openFileMoveMenu')).toBeFalsy();
-    expect(wrapper.emitted('openFileShareMenu')).toBeFalsy();
-    expect(wrapper.emitted('deleteFile')).toBeFalsy();
-
-    await icons[0].trigger('click');
-    expect(wrapper.emitted('openFileTagsMenu')).toBeFalsy();
-    expect(wrapper.emitted('openFileMoveMenu')).toBeFalsy();
-    expect(wrapper.emitted('openFileShareMenu')).toBeFalsy();
-    expect(wrapper.emitted('deleteFile')).toBeFalsy();
+    expect(wrapper.find('button').exists()).toBe(false);
   });
 
-  test('hides the checkbox and action icons while a delete/move is in flight', () => {
+  test('shows the duration when the file has one', () => {
+    const wrapper = mount(FileRow, { props: { file: makeFile({ duration: 754 }) } });
+    expect(wrapper.find('.details').text()).toContain('12:34');
+    expect(mount(FileRow, { props: { file: makeFile() } }).find('.details').exists()).toBe(false);
+  });
+
+  test('hides the checkbox while a delete/move is in flight', () => {
     const wrapper = mount(FileRow, {
       props: { file: makeFile(), status: 'deleting' },
+      global: { stubs: { Spinner: true } },
     });
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
-    expect(wrapper.find('.right').exists()).toBe(false);
     expect(wrapper.text()).toContain('deleting');
   });
 });

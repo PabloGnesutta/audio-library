@@ -34,6 +34,26 @@ pairs with `audiolibrary-backend`.
   meant for a field, a button or an open modal (anything rendering
   `.backdrop`).
 
+## Design system (2026-12-31)
+
+The app is used mostly on phones. Styles start from the phone and
+`@media (min-width: 700px)` adapts them to the desktop.
+
+- **`public/css/globals.css`** has every color, font size, radius and
+  spacing as a variable; components shouldn't hardcode their own. Colors
+  have one job each: `--accent` is for actions and playback, `--brand` for
+  the logo and bookmarks, `--danger` for deleting and errors. Text on top of
+  `--accent` is `--on-accent`: white isn't readable on it.
+- **`public/css/custom.css`** has the shared pieces: `.btn`, `.icon-btn`
+  (small icon, 44px touch target), `.dialog-buttons`, `.tag-chip`, fields.
+- **`layouts/SidebarAndMain.vue`**: on phones the player and the library are
+  one screen each, switched by the bottom navigation; on desktop they are side
+  by side. Each area scrolls on its own, the page never does. Don't put a
+  `z-index` or `transform` on the areas: dialogs are rendered inside of them
+  and would end up under the header.
+- **`shared/menu/ActionMenu.vue`** is the "more actions" menu.
+- All the texts of the interface are in English.
+
 ## Vite migration notes (2026-08-29)
 
 Migrated off Vue CLI/webpack entirely — `npm audit` is now 0 findings

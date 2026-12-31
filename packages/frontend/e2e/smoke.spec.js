@@ -13,7 +13,7 @@ test('login page renders the login form by default', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Welcome!' })).toBeVisible();
   await expect(page.locator('#login-email')).toBeVisible();
   await expect(page.locator('#login-password')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'LOGIN' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
 });
 
 test('switching to signup shows the signup form', async ({ page }) => {
@@ -24,7 +24,7 @@ test('switching to signup shows the signup form', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Create an account' })).toBeVisible();
   await expect(page.locator('#signup-email')).toBeVisible();
   await expect(page.locator('#signup-password')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'SIGNUP' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign up' })).toBeVisible();
 });
 
 test('visual snapshot of the login page for manual review', async ({ page }) => {

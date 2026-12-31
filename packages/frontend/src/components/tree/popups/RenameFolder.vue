@@ -2,15 +2,15 @@
   <div>
     <ModalBox
       v-if="renamingFolder"
-      title="Rename Folder"
+      title="Rename folder"
       evitar-cierre="true"
       @cerrarModal="resetState"
     >
       <form class="flex flex-col">
-        <label class="base-label">New folder name:</label>
-        <input ref="inputRenameFolder" v-model="folderName" type="text" />
+        <label class="base-label" for="rename-folder-name">Folder name</label>
+        <input id="rename-folder-name" ref="inputRenameFolder" v-model="folderName" type="text" />
         <button class="btn btn-primary" @click.prevent="renameFolder">
-          Confirm
+          Save
         </button>
       </form>
     </ModalBox>
@@ -81,12 +81,8 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
-form {
-  max-width: 600px;
-  margin: auto;
-  button {
-    margin-top: 1.5rem;
-  }
+<style lang="scss" scoped>
+.btn {
+  margin-top: var(--space-4);
 }
 </style>

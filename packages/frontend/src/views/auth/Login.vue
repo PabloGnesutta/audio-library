@@ -2,8 +2,8 @@
   <div class="login">
     <div v-if="showLogin" class="form-container">
       <div class="heading">
-        <h3>Welcome!</h3>
-        <h4>Login to the application</h4>
+        <h1>Welcome!</h1>
+        <p>Log in to your library</p>
       </div>
 
       <form>
@@ -31,18 +31,18 @@
           :disabled="loading"
           @click.prevent="login"
         >
-          LOGIN
+          Log in
         </button>
       </form>
-      <p @click="switchForm">
-        Don't have an account yet? <span class="underline">Create one!</span>
-      </p>
+      <button type="button" class="switch-form" @click="switchForm">
+        Don't have an account yet? <span>Create one!</span>
+      </button>
     </div>
 
     <div v-else class="form-container">
       <div class="heading">
-        <h3>Create an account</h3>
-        <h4 class="placeholder select-none">Create a new account</h4>
+        <h1>Create an account</h1>
+        <p>Your audio files and notes, on every device</p>
       </div>
       <form>
         <label for="signup-email">Email</label>
@@ -65,16 +65,16 @@
           name="password"
         />
         <button
-          class="btn btn-secondary"
+          class="btn btn-primary"
           :disabled="loading"
           @click.prevent="signup"
         >
-          SIGNUP
+          Sign up
         </button>
       </form>
-      <p @click="switchForm">
-        Already have an account? <span class="underline">Login!</span>
-      </p>
+      <button type="button" class="switch-form" @click="switchForm">
+        Already have an account? <span>Log in!</span>
+      </button>
     </div>
   </div>
 </template>
@@ -187,60 +187,64 @@ export default {
 
 <style lang="scss" scoped>
 .login {
-  height: calc(100vh - var(--header-height));
-  height: calc(100dvh - var(--header-height));
-  width: 100vw;
   display: flex;
-  justify-content: center;
-  align-items: center;
-  background-color: #0d0d0d;
-}
-
-.heading {
-  margin-bottom: 1.75rem;
-  h3 {
-    margin-bottom: 0.5rem;
-  }
-  .placeholder {
-    color: transparent;
-  }
+  height: 100%;
+  padding: var(--space-4);
+  overflow-y: auto;
 }
 
 .form-container {
-  padding: 1em;
-  width: 90%;
-  max-width: 600px;
+  width: 100%;
+  max-width: 380px;
+  margin: auto;
+}
+
+.heading {
+  margin-bottom: var(--space-5);
+  h1 {
+    font-size: var(--text-xl);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  p {
+    margin-top: var(--space-1);
+    color: var(--text-muted);
+  }
 }
 
 form {
   display: flex;
   flex-direction: column;
   label {
-    font-size: 1rem;
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--text-muted);
   }
   input {
-    border-radius: 6px;
-    color: black;
-    background-color: white;
-    margin-bottom: 1.75rem;
-    font-size: 1.25rem;
+    margin-bottom: var(--space-3);
   }
-  button {
-    border-radius: 6px;
-    margin-top: 1rem;
+  .btn {
+    margin-top: var(--space-2);
   }
 }
-p {
-  margin-top: 1.5rem;
+
+.switch-form {
+  display: block;
+  width: 100%;
+  min-height: var(--tap);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
   cursor: pointer;
-  color: var(--color-1);
-  font-weight: bold;
-  &:hover {
-    color: var(--color-2);
+  span {
+    font-weight: 600;
+    color: var(--accent);
   }
-}
-.underline {
-  text-decoration: underline;
+  &:hover span {
+    text-decoration: underline;
+  }
 }
 </style>

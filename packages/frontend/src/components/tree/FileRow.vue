@@ -1,56 +1,61 @@
 <template>
-  <div class="file-row" :class="`status-${status}`">
-    <!-- left -->
-    <div
-      class="left color-text-dark p-0.5 pl-0 of-scroll"
-      :class="{ active, 'is-last-seen': isLastSeen }"
-    >
-      <div class="flex items-center">
-        <span v-if="status !== 'deleting' && status !== 'moving'"
-          ><input
-            type="checkbox"
-            :checked="selected"
-            @change="toggleFileSelected($event.target.checked)"
-        /></span>
-        <span
-          class="flex-1 file-name"
-          :class="{ completed: file.completed }"
-          @click="openFile()"
-        >
-          <span v-if="file.completed" class="completed-icon"
-            ><CheckIcon width="12"
-          /></span>
-          <span>{{ file.name }}</span>
-          <span v-if="file.tags && file.tags.length" class="tags ml-1">
-            <span v-for="tag in file.tags" :key="tag" class="tag-chip">{{
-              tag
-            }}</span>
-          </span>
-        </span>
-      </div>
-    </div>
-
-    <!-- right -->
-    <span
-      v-if="status !== 'deleting' && status !== 'moving' && status !== null"
-      class="right flex ml-2"
-    >
-      <span class="icon disabled" title="Rename (coming soon)">
-        <PenIcon width="16" />
-      </span>
+  <div class="file-row" :class="[`status-${status}`, { active, selected }]">
+    <span v-if="busy" class="busy select-none">
+      <Spinner radius="16" />
+      {{ status }}
     </span>
-    <span v-else>{{ status }}</span>
+    <label v-else class="select-file">
+      <input
+        type="checkbox"
+        :checked="selected"
+        :aria-label="`Select ${file.name}`"
+        @change="toggleFileSelected($event.target.checked)"
+      />
+    </label>
+
+    <div
+      class="file-main"
+      role="button"
+      tabindex="0"
+      @click="openFile()"
+      @keydown.enter.prevent="openFile()"
+    >
+      <span class="file-name" :class="{ completed: file.completed }">{{
+        file.name
+      }}</span>
+      <span v-if="hasDetails" class="details">
+        <span v-if="file.completed" class="completed-icon" title="Completed"
+          ><CheckIcon width="12"
+        /></span>
+        <span v-if="file.duration">{{ toHHMMSS(file.duration) }}</span>
+        <span v-if="isLastSeen && !active">Last played</span>
+        <span v-for="tag in file.tags" :key="tag" class="tag-chip">{{
+          tag
+        }}</span>
+      </span>
+    </div>
   </div>
 </template>
 
 <script>
-import PenIcon from "@/components/shared/svg/PenIcon";
+import Helpers from "@/helpers/helper-functions";
 import CheckIcon from "@/components/shared/svg/CheckIcon";
 
 export default {
   name: "FileRow",
-  components: { PenIcon, CheckIcon },
+  components: { CheckIcon },
   props: ["file", "status", "active", "isLastSeen", "selected"],
+
+  computed: {
+    busy() {
+      return this.status === "deleting" || this.status === "moving";
+    },
+
+    hasDetails() {
+      const { completed, duration, tags } = this.file;
+      return completed || duration || this.isLastSeen || tags?.length;
+    },
+  },
 
   methods: {
     openFile() {
@@ -62,101 +67,127 @@ export default {
     toggleFileSelected(selected) {
       this.$emit("toggleFileSelected", selected);
     },
+
+    toHHMMSS: Helpers.toHHMMSS,
   },
 };
 </script>
 
 <style lang="scss" scoped>
-.tags {
-  display: inline-flex;
-  gap: 0.25rem;
+.file-row {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding-right: var(--space-3);
+  transition: background-color 0.15s ease-out;
+  &.active {
+    background: var(--accent-soft);
+    .file-name {
+      color: var(--accent);
+      font-weight: 600;
+    }
+  }
+  &.selected {
+    background: var(--surface-3);
+  }
+  &.status-deleting {
+    background: var(--danger-surface);
+  }
 }
 
-.file-name.completed {
-  opacity: 0.55;
+// The whole square is the touch target, not just the box
+.select-file {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  align-self: stretch;
+  width: 52px;
+  cursor: pointer;
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--text-muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  &:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+    &::before {
+      content: "";
+      width: 5px;
+      height: 10px;
+      margin-top: -2px;
+      border: solid var(--on-accent);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+  }
+}
+
+.busy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.file-main {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) 0;
+  cursor: pointer;
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.active .file-main {
+  cursor: default;
+}
+
+// Two lines: what tells two files apart is often at the end of the name
+.file-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  &.completed {
+    color: var(--text-muted);
+  }
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
 .completed-icon {
   display: inline-flex;
-  color: var(--color-3);
-  margin-right: 0.35rem;
-  vertical-align: middle;
+  color: var(--accent);
 }
 
-.tag-chip {
-  background-color: #333;
-  color: #dfdfdf;
-  border-radius: 999px;
-  padding: 0.05rem 0.5rem;
-  font-size: 0.75rem;
-}
-
-.file-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 0.5rem;
-  padding: 0 1rem;
-  &.status-deleting {
-    background-color: #3c0000;
+@media (hover: hover) {
+  .file-row:not(.active):not(.selected):hover {
+    background: var(--surface-2);
   }
-  &.status-moving {
-    background-color: #534325;
-  }
-}
-
-.left {
-  color: #dfdfdf;
-  white-space: nowrap;
-}
-
-.left.active {
-  color: var(--color-2);
-  text-decoration: underline;
-}
-
-.left.active:hover {
-  text-decoration: none;
-}
-
-.is-last-seen {
-  color: var(--color-1);
-}
-
-input[type="checkbox"] {
-  margin-right: 0.5em;
-  width: 16px;
-  height: 16px;
-}
-
-@media (min-width: 700px) {
-  .file-row:hover {
-    background-color: #0e0e0e;
-  }
-
-  .left {
-    cursor: default;
-    max-width: 95%;
-    width: 95%;
-    text-overflow: ellipsis;
-    overflow: hidden;
-  }
-
-  .left:not(.active) {
-    cursor: pointer;
-  }
-
-  .left:hover {
-    text-decoration: underline;
-  }
-
-  .icon:hover {
-    color: var(--color-2);
-  }
-}
-
-.icon.disabled {
-  opacity: 0.35;
-  cursor: default;
 }
 </style>

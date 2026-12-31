@@ -1,8 +1,8 @@
 <template>
   <div class="audio-player">
-    <div class="audio-player-container">
-      <!-- PROGRESS BAR -->
-      <div class="progress select-none">
+    <!-- PROGRESS BAR -->
+    <div class="progress select-none">
+      <div class="progress-track">
         <div
           class="progress-bar-buffered"
           :style="{ width: progressBarBufferedPercentage + '%' }"
@@ -10,160 +10,157 @@
         <div
           class="progress-bar-fill"
           :style="{ width: progressBarFillPercentage + '%' }"
-        >
-          <!-- Dot -->
-          <div class="progress-bar-dot"></div>
-        </div>
-
-        <!-- Bookmarks -->
-        <div v-if="!refreshingBookmarks" class="bookmarks">
-          <div
-            v-for="bookmark in bookmarks"
-            :key="bookmark._id"
-            :ref="'bm_' + bookmark._id"
-            class="bookmark"
-            :class="'bm_' + bookmark._id"
-            @click="irAMarcador(bookmark)"
-          ></div>
-        </div>
-
-        <!-- Vertical Mark -->
-        <div class="progress-bar-vertical-mark hidden">
-          <div class="progress-bar-vertical-mark-info">
-            {{ timeAtHoverPoint }}
-          </div>
-        </div>
-
-        <!-- Mouse Interface -->
-        <div
-          class="progress-bar-clickable focusable"
-          tabindex="0"
-          @mousedown="onProgressBarMousedown"
-          @mousemove="onProgressBarMousemove"
-          @mouseleave="onProgressBarMouseleave"
-          @mouseover="onProgressBarMouseover"
         ></div>
       </div>
 
-      <!-- Time Display -->
-      <div class="time-display select-none pointer" @click="toggleCountType">
-        <span class="countdown-countup">
-          <span v-if="countType === 'COUNTUP'"> {{ timeElapsed }} </span>
-          <span v-else> -{{ timeRemaining }} </span>
-        </span>
-        {{ totalDurationDisplay }}
-      </div>
-
-      <div class="playback-and-sleep-timer flex items-center justify-center gap-2 mb-1">
-        <PlaybackRateSelect
-          :playback-rate="playbackRate"
-          @resetPlaybackRate="resetPlaybackRate"
-          @speedDown="speedDown"
-          @speedUp="speedUp"
-        />
-
+      <!-- Bookmarks -->
+      <div v-if="!refreshingBookmarks" class="bookmarks">
         <div
-          class="sleep-timer color-3 flex items-center justify-center gap-1 pointer select-none"
-          :class="{ active: sleepTimerMinutes }"
-          :title="
-            sleepTimerMinutes
-              ? `Sleep timer: ${sleepTimerRemainingDisplay} remaining (click to change)`
-              : 'Set sleep timer'
-          "
-          @click="cycleSleepTimer"
-        >
-          <MoonIcon width="16" />
-          <span v-if="sleepTimerMinutes">{{ sleepTimerRemainingDisplay }}</span>
-        </div>
-
-        <!-- Volume only changes with the up/down keys: show it when it's lowered -->
-        <span
-          v-if="volume < 1"
-          class="volume-level color-3 select-none"
-          title="Volume (up/down arrow keys)"
-          >Vol {{ Math.round(volume * 100) }}%</span
-        >
+          v-for="bookmark in bookmarks"
+          :key="bookmark._id"
+          :ref="'bm_' + bookmark._id"
+          class="bookmark"
+          :class="'bm_' + bookmark._id"
+          @click="irAMarcador(bookmark)"
+        ></div>
       </div>
 
-      <!-- BUTTONS -->
+      <!-- Dot -->
       <div
-        class="buttons-row flex items-center justify-around first focusable"
-        tabindex="0"
-      >
-        <div class="buttons" :class="{ disabled: !loadedData }">
-          <span
-            class="icon control-icon focusable"
-            :tabindex="loadedData ? '0' : '-1'"
-            @click="selectPrevious"
-          >
-            <PreviousIcon />
-          </span>
+        class="progress-bar-dot"
+        :style="{ left: progressBarFillPercentage + '%' }"
+      ></div>
 
-          <span
-            class="icon control-icon relative focusable"
-            :tabindex="loadedData ? '0' : '-1'"
-            @click="rewind"
-          >
-            <RewindIcon />
-            <span class="skip-text">{{ amountToSkip }}</span>
-          </span>
-
-          <!-- PLAY/PAUSE -->
-          <div
-            v-if="loadedData"
-            class="control-icon play-pause focusable"
-            :tabindex="loadedData ? '0' : '-1'"
-            @click="togglePlayPause"
-          >
-            <PlayIcon v-if="status === 'PAUSED'" />
-            <PauseIcon v-else />
-          </div>
-          <div v-else class="control-icon play-pause focusable">
-            <PlayIcon />
-          </div>
-
-          <span
-            class="icon control-icon relative focusable"
-            :tabindex="loadedData ? '0' : '-1'"
-            @click="forward"
-          >
-            <ForwardIcon />
-            <span class="skip-text">{{ amountToSkip }}</span>
-          </span>
-
-          <span
-            class="icon control-icon focusable"
-            :tabindex="loadedData ? '0' : '-1'"
-            @click="selectNext()"
-          >
-            <NextIcon />
-          </span>
+      <!-- Vertical Mark -->
+      <div class="progress-bar-vertical-mark hidden">
+        <div class="progress-bar-vertical-mark-info">
+          {{ timeAtHoverPoint }}
         </div>
       </div>
 
-      <!-- <VolumeSlider /> -->
+      <!-- Mouse Interface -->
+      <div
+        class="progress-bar-clickable"
+        tabindex="0"
+        aria-label="Position (left and right arrows to seek)"
+        @mousedown="onProgressBarMousedown"
+        @mousemove="onProgressBarMousemove"
+        @mouseleave="onProgressBarMouseleave"
+        @mouseover="onProgressBarMouseover"
+      ></div>
     </div>
 
-    <ModalBox
-      v-if="pageFirstInteraction"
-      title="Reanudar reproducción"
-      @cerrarModal="resumePlayback(false)"
-    >
-      <div class="modal-content resume-modal">
-        <p>
-          Reanudando la reproducción de
-          <span class="color-2">
-            {{ fileName }}
-          </span>
-        </p>
-        <button class="btn btn-primary" @click.prevent="resumePlayback(true)">
-          Reanudar!
-        </button>
-        <button class="btn btn-secondary" @click.prevent="resumePlayback(false)">
-          No reanudar
-        </button>
-      </div>
-    </ModalBox>
+    <!-- Time Display -->
+    <div class="time-row select-none">
+      <span class="time pointer" @click="toggleCountType">
+        <span v-if="countType === 'COUNTUP'">{{ timeElapsed }}</span>
+        <span v-else>-{{ timeRemaining }}</span>
+      </span>
+      <!-- Goes away by itself with the first click anywhere -->
+      <button
+        v-if="pageFirstInteraction && status === 'PAUSED' && startAt > 0"
+        type="button"
+        class="resume"
+        @click="resumePlayback(true)"
+      >
+        Resume at {{ toHHMMSS(startAt) }}
+      </button>
+      <span class="time total">{{ totalDurationDisplay }}</span>
+    </div>
+
+    <!-- BUTTONS -->
+    <div class="buttons" :class="{ disabled: !loadedData }">
+      <span
+        class="control-icon"
+        role="button"
+        aria-label="Previous file"
+        :tabindex="loadedData ? '0' : '-1'"
+        @click="selectPrevious"
+      >
+        <PreviousIcon width="22" height="22" />
+      </span>
+
+      <span
+        class="control-icon"
+        role="button"
+        :aria-label="`Back ${amountToSkip} seconds`"
+        :tabindex="loadedData ? '0' : '-1'"
+        @click="rewind"
+      >
+        <RewindIcon width="30" height="38" />
+        <span class="skip-text">{{ amountToSkip }}</span>
+      </span>
+
+      <!-- PLAY/PAUSE -->
+      <span
+        v-if="loadedData"
+        class="control-icon play-pause"
+        role="button"
+        :aria-label="status === 'PAUSED' ? 'Play' : 'Pause'"
+        tabindex="0"
+        @click="onPlayPauseClick"
+      >
+        <PlayIcon v-if="status === 'PAUSED'" class="play" width="24" />
+        <PauseIcon v-else width="22" />
+      </span>
+      <span v-else class="control-icon play-pause" aria-label="Loading">
+        <Spinner radius="26" thickness="3" />
+      </span>
+
+      <span
+        class="control-icon"
+        role="button"
+        :aria-label="`Forward ${amountToSkip} seconds`"
+        :tabindex="loadedData ? '0' : '-1'"
+        @click="forward"
+      >
+        <ForwardIcon width="30" height="38" />
+        <span class="skip-text">{{ amountToSkip }}</span>
+      </span>
+
+      <span
+        class="control-icon"
+        role="button"
+        aria-label="Next file"
+        :tabindex="loadedData ? '0' : '-1'"
+        @click="selectNext()"
+      >
+        <NextIcon width="22" height="22" />
+      </span>
+    </div>
+
+    <!-- SECONDARY CONTROLS -->
+    <div class="secondary-controls">
+      <PlaybackRateSelect
+        :playback-rate="playbackRate"
+        @resetPlaybackRate="resetPlaybackRate"
+        @speedDown="speedDown"
+        @speedUp="speedUp"
+      />
+
+      <button
+        type="button"
+        class="sleep-timer select-none"
+        :class="{ active: sleepTimerMinutes }"
+        :title="
+          sleepTimerMinutes
+            ? `Sleep timer: ${sleepTimerRemainingDisplay} remaining (click to change)`
+            : 'Set sleep timer'
+        "
+        @click="cycleSleepTimer"
+      >
+        <MoonIcon width="16" />
+        {{ sleepTimerMinutes ? sleepTimerRemainingDisplay : 'Sleep' }}
+      </button>
+
+      <!-- Volume only changes with the up/down keys: show it when it's lowered -->
+      <span
+        v-if="volume < 1"
+        class="volume-level select-none"
+        title="Volume (up/down arrow keys)"
+        >Vol {{ Math.round(volume * 100) }}%</span
+      >
+    </div>
   </div>
 </template>
 
@@ -177,7 +174,6 @@ import {
   setPlaybackRate,
 } from "@/helpers/preferences";
 import PlaybackRateSelect from "@/components/audio-player/PlaybackRateSelect";
-import ModalBox from "@/components/shared/modal/ModalBox";
 import RewindIcon from "@/components/shared/svg/RewindIcon.vue";
 import PlayIcon from "@/components/shared/svg/PlayIcon.vue";
 import PauseIcon from "@/components/shared/svg/PauseIcon.vue";
@@ -192,7 +188,6 @@ export default {
   name: "AudioPlayer",
   components: {
     PlaybackRateSelect,
-    ModalBox,
     PlayIcon,
     PauseIcon,
     RewindIcon,
@@ -301,7 +296,8 @@ export default {
       this.reanudarReproducción = doResume;
       if (doResume) {
         this.$nextTick(() => {
-          this.AP.play();
+          // null while its url is still being fetched, onLoadeddata plays it then
+          this.AP?.play();
         });
       }
     },
@@ -316,7 +312,7 @@ export default {
           if (e.target.classList.contains("control-icon")) {
             e.target.click();
           } else {
-            this.togglePlayPause();
+            this.onPlayPauseClick();
           }
         }
       } else {
@@ -544,6 +540,15 @@ export default {
       }
     },
 
+    // The first play of the session is the same as choosing to resume
+    onPlayPauseClick() {
+      if (this.pageFirstInteraction && this.status === "PAUSED") {
+        this.resumePlayback(true);
+      } else {
+        this.togglePlayPause();
+      }
+    },
+
     togglePlayPause() {
       if (this.status === "PAUSED") {
         this.AP.play();
@@ -611,6 +616,10 @@ export default {
       document.addEventListener("mousemove", this.slideProgressBar);
       document.addEventListener("touchmove", this.slideProgressBar);
       document.addEventListener("mouseup", this.stopSlideProgressBar);
+      // Without these, after dragging with a finger the next tap anywhere
+      // would still move the position
+      document.addEventListener("touchend", this.stopSlideProgressBar);
+      document.addEventListener("touchcancel", this.stopSlideProgressBar);
     },
 
     // onProgressBarMouseup(e) {
@@ -650,6 +659,9 @@ export default {
       this.progressBarIsSliding = false;
       document.removeEventListener("mousemove", this.slideProgressBar);
       document.removeEventListener("touchmove", this.slideProgressBar);
+      document.removeEventListener("mouseup", this.stopSlideProgressBar);
+      document.removeEventListener("touchend", this.stopSlideProgressBar);
+      document.removeEventListener("touchcancel", this.stopSlideProgressBar);
     },
 
     // Progress Bar Helpers
@@ -746,236 +758,239 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .audio-player {
-  display: block;
-}
-
-.native-player-container {
-  text-align: center;
-  margin-bottom: 1em;
-}
-
-.toggle-native-player {
-  text-align: center;
-  span {
-    display: inline-block;
-    padding: 1em;
-  }
-}
-
-.resume-modal {
-  text-align: center;
-  p {
-    margin-bottom: 1em;
-  }
-  .btn {
-    max-width: 400px;
-    margin: 0 auto;
-  }
-  .btn-secondary {
-    margin-top: 0.5em;
-    padding: 0.5em 1em;
-    font-size: 0.8rem;
-  }
-}
-
-.buttons-row {
-  padding: 0 0.5em;
-  background: var(--color-controls);
-  border-radius: 50px;
-  color: black;
-}
-
-.buttons-row.focusable:focus {
-  outline: 3px ridge white;
-}
-
-@media (min-width: 500px) {
-  .buttons-row {
-    justify-content: center;
-    gap: 1em;
-  }
+  margin-top: var(--space-3);
 }
 
 // Progress bar
 
-$progressHeight: 5px;
-
 .progress {
-  width: 95%;
-  margin: 1em auto;
-  background: white;
   position: relative;
-  height: $progressHeight;
+  height: var(--tap);
+}
+
+.progress-track,
+.bookmarks {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 6px;
+  transform: translateY(-50%);
+}
+
+.progress-track {
+  background: var(--surface-3);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.progress-bar-buffered,
+.progress-bar-fill {
+  position: absolute;
+  height: 100%;
 }
 
 .progress-bar-buffered {
-  position: absolute;
-  background: rgb(170, 170, 170);
-  height: 100%;
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .progress-bar-fill {
-  position: absolute;
-  background: var(--color-progress-bar);
-  height: 100%;
+  background: var(--accent);
 }
 
-// Progress bar User Interface
-
-$progressBarClickableHeight: 30px;
-.progress-bar-clickable {
-  top: 0;
+.progress-bar-dot {
   position: absolute;
-  background: transparent;
-  width: 100%;
-  height: 100%;
-  height: $progressBarClickableHeight;
-  transform: translateY(calc(-1 * $progressBarClickableHeight / 2));
-  box-shadow: 0 0 24px 3px #00000021;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  background: var(--accent);
+  border: 3px solid var(--surface-0);
+  box-sizing: content-box;
+  border-radius: 50%;
+}
+
+.progress-bar-clickable {
+  position: absolute;
+  inset: 0;
+  // Sideways drags are for seeking, not for the browser
+  touch-action: pan-y;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .progress-bar-vertical-mark {
-  position: relative;
-  height: 15px;
-  width: 5px;
-  background: var(--color-2);
   position: absolute;
   top: 50%;
+  width: 3px;
+  height: 18px;
   transform: translate(-50%, -50%);
+  background: var(--text);
+  border-radius: 2px;
+  &.hidden {
+    display: none;
+  }
 }
 
-.progress-bar-vertical-mark.hidden {
-  display: none;
+// Touch screens would leave it behind after every tap
+@media (hover: none) {
+  .progress-bar-vertical-mark {
+    display: none;
+  }
 }
 
 .progress-bar-vertical-mark-info {
   position: absolute;
-  padding: 1em 2em;
-  top: -10px;
+  bottom: calc(100% + var(--space-1));
   left: 50%;
-  transform: translate(-50%, -100%);
-  background: rgba(0, 0, 0, 0.9);
-}
-
-$dotSize: 20px;
-
-.progress-bar-dot {
-  $size: $dotSize;
-  height: $size;
-  width: $size;
-  position: relative;
-  top: 50%;
-  left: 100%;
-  transform: translate(-50%, -50%);
-  background: var(--color-1);
-  position: absolute;
-  border-radius: 50%;
-}
-
-// Progress Bar Bookmarks
-
-.bookmarks {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  height: 100%;
-  top: 0;
+  transform: translateX(-50%);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 
 .bookmark {
-  width: 6px;
-  height: 5px;
-  background: var(--color-1);
-  transform: translate(-1px, 0);
-  top: 0;
-  z-index: 0;
   position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  background: var(--brand);
+  border-radius: 2px;
   transition: height 100ms ease-out;
-}
-
-.bookmark.highlight {
-  width: 8px;
-  height: 17px;
-  transform: translate(-1px, -33%);
+  &.highlight {
+    height: 26px;
+  }
 }
 
 // Time
 
-.time-display {
-  width: 95%;
-  margin: 0 auto 1em;
-  font-size: 0.9rem;
+.time-row {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  min-height: 36px;
 }
 
-@media (min-width: 350px) {
-  .time-display {
-    font-size: 1rem;
-  }
-  .time-display:hover {
-    color: var(--color-1);
+.time {
+  // Same width on both sides keeps "Resume" centered
+  min-width: 72px;
+  text-align: left;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  &.total {
+    text-align: right;
   }
 }
+
+.resume {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+// Buttons
 
 .buttons {
   display: flex;
   align-items: center;
-  gap: 0.5em;
-  color: #f3f3f3;
-  .control-icon {
-    &:hover {
-      color: var(--color-3);
-    }
-  }
-  &.disabled .control-icon {
-    cursor: default;
-    color: #151515;
-  }
+  justify-content: space-between;
+  max-width: 340px;
+  margin: var(--space-3) auto var(--space-4);
 }
 
-.icon {
+.control-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  color: var(--text);
+  border-radius: 50%;
   cursor: pointer;
-  padding: 0.8em;
-}
-
-.img-svg-icon {
-  img {
-    width: 25px;
+  transition: background-color 0.15s ease-out;
+  &:hover {
+    background: var(--surface-2);
   }
 }
 
 .play-pause {
-  cursor: pointer;
-  width: 34px;
+  width: 72px;
+  height: 72px;
+  color: var(--on-accent);
+  background: var(--accent);
+  &:hover {
+    background: var(--accent-hover);
+  }
+  // A triangle looks off when it's centered by its box
+  .play {
+    margin-left: 4px;
+  }
 }
 
-.relative {
-  position: relative;
+.buttons.disabled .control-icon {
+  cursor: default;
+  &:not(.play-pause) {
+    opacity: 0.4;
+  }
 }
 
 .skip-text {
   position: absolute;
-  top: 55%;
+  top: calc(50% + 4px);
   left: 50%;
-  font-size: 0.5rem;
-  font-weight: bold;
   transform: translate(-50%, -50%);
+  font-size: 0.625rem;
+  font-weight: 700;
 }
 
-.volume-level {
-  font-size: 0.9rem;
+.secondary-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
 }
 
 .sleep-timer {
-  font-size: 0.9rem;
-  padding: 0.25em 0.5em;
-  &.active {
-    color: var(--color-1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--tap);
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--surface-2);
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  &:hover {
+    background: var(--surface-3);
   }
+  &.active {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+}
+
+.volume-level {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 </style>

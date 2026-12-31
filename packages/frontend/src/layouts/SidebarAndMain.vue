@@ -1,38 +1,44 @@
 <template>
-  <div class="sidebar-and-main">
-    <div class="sidebar-and-main-inner">
-      <!-- Sidebar -->
-      <div class="sidebar-container" :class="{ visible: sidebarVisible }">
-        <div class="sidebar-toggler toggle pointer" @click="toggleSidebar">
-          <span v-if="!sidebarVisible"><FolderTreeIcon width="32" /></span>
-        </div>
-        <aside class="sidebar-content">
-          <slot name="sidebar" />
-        </aside>
+  <div class="sidebar-and-main" :class="{ 'sidebar-visible': sidebarVisible }">
+    <aside class="sidebar">
+      <slot name="sidebar" />
+    </aside>
+    <main class="main">
+      <div class="main-content">
+        <slot name="main" />
       </div>
-      <!-- Main -->
-      <div
-        class="main-container"
-        :class="{ 'avoid-overflow-mobile': sidebarVisible }"
+    </main>
+
+    <!-- Phones only: the library and the player are one screen each -->
+    <nav class="bottom-nav select-none" aria-label="Main">
+      <button
+        type="button"
+        class="nav-item"
+        :aria-current="sidebarVisible ? null : 'page'"
+        @click="closeSidebar"
       >
-        <div
-          class="main-backdrop"
-          :class="{ visible: sidebarVisible }"
-          @click="toggleSidebar"
-        ></div>
-        <main class="main-content">
-          <slot name="main" />
-        </main>
-      </div>
-    </div>
+        <HeadphonesIcon width="24" />
+        Player
+      </button>
+      <button
+        type="button"
+        class="nav-item nav-library"
+        :aria-current="sidebarVisible ? 'page' : null"
+        @click="openSidebar"
+      >
+        <FolderTreeIcon width="24" height="24" />
+        Library
+      </button>
+    </nav>
   </div>
 </template>
 
 <script>
 import FolderTreeIcon from "@/components/shared/svg/FolderTreeIcon";
+import HeadphonesIcon from "@/components/shared/svg/HeadphonesIcon";
 export default {
   name: "SidebarAndMain",
-  components: { FolderTreeIcon },
+  components: { FolderTreeIcon, HeadphonesIcon },
   data() {
     return {
       sidebarVisible: false,
@@ -40,8 +46,8 @@ export default {
   },
 
   methods: {
-    toggleSidebar() {
-      this.sidebarVisible = !this.sidebarVisible;
+    openSidebar() {
+      this.sidebarVisible = true;
     },
 
     closeSidebar() {
@@ -52,97 +58,96 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.sidebar-and-main-inner {
-  display: flex;
-  justify-content: space-between;
-}
-
-.sidebar-container {
-  position: absolute;
-  z-index: 15;
-  width: 95%;
-  transition: width 250ms ease-out;
-  &:not(.visible) {
-    width: 0;
-    .sidebar-toggler {
-      position: absolute;
-      top: 0;
-      right: 0;
-      transform: translateX(100%);
-      padding: 0.5rem;
-      background: var(--color-3);
-    }
-  }
-}
-
-.sidebar-content {
-  overflow-x: hidden;
-  white-space: nowrap;
-  height: calc(100vh - var(--header-height));
-  height: calc(100dvh - var(--header-height));
-  overflow-y: hidden;
-  background: #020202;
-}
-
-.main-container {
-  width: 100%;
+.sidebar-and-main {
   position: relative;
+  height: 100%;
+  padding-bottom: var(--bottom-nav-height);
+}
+
+.main {
+  height: 100%;
+  overflow-y: auto;
 }
 
 .main-content {
-  padding: 0 0.5rem;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-3) var(--space-5);
 }
 
-.main-backdrop {
-  display: none;
-  background: rgba(0, 0, 0, 0.8);
+.sidebar {
   position: absolute;
-  top: 0;
+  inset: 0 0 var(--bottom-nav-height);
+  background: var(--surface-1);
+}
+
+// Hidden with visibility and not with display: it keeps the scroll position
+// of both, and the player needs its width to place the progress bar. No
+// z-index or transform here, dialogs opened from within would end up under
+// the header.
+@media (max-width: 699.98px) {
+  .sidebar-and-main:not(.sidebar-visible) .sidebar,
+  .sidebar-visible .main {
+    visibility: hidden;
+  }
+}
+
+.bottom-nav {
+  position: absolute;
+  bottom: 0;
   left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 10;
+  right: 0;
+  display: flex;
+  height: var(--bottom-nav-height);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--surface-1);
+  border-top: 1px solid var(--border);
 }
 
-.main-backdrop.visible {
-  display: block;
-}
-
-.avoid-overflow-mobile {
-  overflow-y: hidden;
-  max-height: calc(100vh - var(--header-height));
-  max-height: calc(100dvh - var(--header-height));
+.nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  &[aria-current] {
+    color: var(--accent);
+  }
+  &:focus-visible {
+    outline-offset: -4px;
+  }
 }
 
 @media (min-width: 700px) {
-  .sidebar-container {
-    position: relative;
-    width: auto;
-    max-width: 50%;
-    &:not(.visible) {
-      width: auto;
-    }
+  .sidebar-and-main {
+    display: flex;
   }
 
-  .sidebar-container .sidebar-toggler {
+  .sidebar {
+    position: static;
+    flex-shrink: 0;
+    width: clamp(300px, 34vw, 400px);
+    border-right: 1px solid var(--border);
+  }
+
+  .main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .main-content {
+    padding: var(--space-5) var(--space-5) var(--space-6);
+  }
+
+  .bottom-nav {
     display: none;
-  }
-
-  .main-backdrop {
-    display: block;
-    z-index: -10;
-    opacity: 0;
-    transition: opacity 0.2s ease-out;
-  }
-
-  .main-backdrop.visible {
-    opacity: 1;
-    z-index: 10;
-  }
-
-  .avoid-overflow-mobile {
-    overflow-y: auto;
-    max-height: unset;
   }
 }
 </style>

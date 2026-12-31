@@ -1,30 +1,23 @@
 <template>
   <div class="verify-email">
     <div class="content">
-      <div v-if="loading">
-        <h2>We are verifying your email address</h2>
-        <h3>Please wait a little...</h3>
+      <template v-if="loading">
+        <h1>Verifying your email address</h1>
+        <p>This only takes a moment.</p>
         <div class="flex justify-center">
-          <Spinner radius="60" thickness="4" />
+          <Spinner radius="48" thickness="4" />
         </div>
-      </div>
-      <div v-else>
-        <div v-if="status === 'success'">
-          <h3>Your email was verified correctly!</h3>
-          <h4>Please, proceed to login</h4>
-          <button class="btn btn-primary" @click="goToLogin">
-            Go To Login
-          </button>
-          <p>
-            You will be redirected in
-            <span class="time">{{ time }}</span> seconds
-          </p>
-        </div>
-        <div v-else-if="status === 'error'">
-          <h4>There was an error while verifying your email.</h4>
-          <h4>Please try again later.</h4>
-        </div>
-      </div>
+      </template>
+      <template v-else-if="status === 'success'">
+        <h1>Your email is verified</h1>
+        <p>You can log in to your account now.</p>
+        <button class="btn btn-primary" @click="goToLogin">Go to login</button>
+        <p class="countdown">Taking you there in {{ time }} seconds</p>
+      </template>
+      <template v-else-if="status === 'error'">
+        <h1>We couldn't verify your email</h1>
+        <p>Please try again later.</p>
+      </template>
     </div>
   </div>
 </template>
@@ -84,50 +77,42 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
-.content {
-  user-select: none;
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  background: rgb(12, 12, 12);
-  color: white;
-  transform: translate(-50%, -50%);
-  padding: 2rem;
-  border-radius: 8px;
-  text-align: center;
-  width: 90%;
-  max-width: 540px;
-  height: 90%;
-  max-height: 340px;
+<style lang="scss" scoped>
+.verify-email {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  border: 1px solid var(--color-2);
-  transition: all 400ms ease-out;
-  &:hover {
-    background: black;
-    color: white;
-  }
+  height: 100%;
+  padding: var(--space-4);
 }
 
-h2 {
-  margin-bottom: 2rem;
+.content {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
 }
-h3 {
-  margin-bottom: 2rem;
+
+h1 {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: 600;
 }
+
 p {
-  margin-top: 1rem;
-  .time {
-    display: inline-block;
-    width: 16px;
-    color: var(--color-1);
-    font-weight: bold;
-  }
+  color: var(--text-muted);
 }
+
+.spinner,
 .btn {
-  border-radius: 6px;
-  margin-top: 2rem;
+  margin-top: var(--space-4);
+}
+
+.countdown {
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 </style>

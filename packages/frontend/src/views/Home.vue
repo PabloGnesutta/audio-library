@@ -1,79 +1,78 @@
 <template>
-  <div class="home relative">
-    <div class="home-inner" v-if="user.loaded">
-      <div class="sidebar-and-main-wraper">
-        <SidebarAndMain ref="sidebarAndMain">
-          <template v-slot:sidebar class="sidebar-slot">
-            <TreeNavigation
-              ref="treeNavigation"
-              :lastFileSeen="user.lastFileSeen"
-              :lastFolderSeen="user.lastFolderSeen"
-              @fileSelected="onFileSelected"
-              @sharedFileSelected="onSharedFileSelected"
-              @ocultarSidebar="hideSidebar"
-            />
-          </template>
-          <template
-            class="main-wrapper"
-            v-slot:main
-            v-drop-files="{ folder: currentFolder }"
+  <div class="home">
+    <SidebarAndMain v-if="user.loaded" ref="sidebarAndMain">
+      <template v-slot:sidebar>
+        <TreeNavigation
+          ref="treeNavigation"
+          :lastFileSeen="user.lastFileSeen"
+          :lastFolderSeen="user.lastFolderSeen"
+          @fileSelected="onFileSelected"
+          @sharedFileSelected="onSharedFileSelected"
+          @initialized="libraryInitialized = true"
+        />
+      </template>
+      <template v-slot:main>
+        <section v-if="recentFiles.length" class="recently-played">
+          <h2 class="recently-played-title">Continue listening</h2>
+          <div class="recently-played-list">
+            <button
+              v-for="entry in recentFiles"
+              :key="entry.file._id"
+              type="button"
+              class="recently-played-item"
+              @click="openRecentFile(entry)"
+            >
+              <span class="name">{{ entry.file.name }}</span>
+              <span class="folder">
+                <CheckIcon v-if="entry.file.completed" width="10" />
+                {{ arbol[entry.treeIndex].folder.name }}
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <section v-if="currentFile" class="now-playing">
+          <h1 class="track-title">{{ currentFile.name }}</h1>
+          <p class="track-folder">{{ currentFolderName }}</p>
+
+          <AudioPlayer
+            ref="audioPlayer"
+            :audio-url="audioUrl"
+            :file-type="currentFile.type"
+            :file-name="currentFile.name"
+            :start-at="currentFile.metaData.currentTime"
+            :bookmarks="bookmarks"
+            @updateCurrentTime="updateCurrentTime"
+            @fileCompleted="onFileCompleted"
+            @verAnterior="selectPrevious"
+            @verSiguiente="selectNext"
+          />
+        </section>
+
+        <section v-else-if="libraryInitialized" class="empty-state">
+          <HeadphonesIcon width="48" />
+          <h1>Choose something to play</h1>
+          <p>Pick a file from your library, or upload a new one.</p>
+          <button
+            type="button"
+            class="btn btn-primary open-library"
+            @click="$refs.sidebarAndMain.openSidebar()"
           >
-            <div v-if="recentFiles.length" class="recently-played-wraper m-auto">
-              <h4 class="recently-played-title">Continue listening</h4>
-              <div class="recently-played-list flex">
-                <div
-                  v-for="entry in recentFiles"
-                  :key="entry.file._id"
-                  class="recently-played-item pointer"
-                  :class="{ completed: entry.file.completed }"
-                  @click="openRecentFile(entry)"
-                >
-                  <span class="name">{{ entry.file.name }}</span>
-                </div>
-              </div>
-            </div>
+            Open library
+          </button>
+        </section>
 
-            <!-- <div v-if="!loading" class="audio-player-wraper m-auto"> -->
-            <div v-if="currentFile" class="audio-player-wraper m-auto">
-              <p class="reproduciendo text-center mb-2">
-                Reproduciendo:
-                <span class="color-2">{{ currentFile.name }} </span>
-              </p>
-
-              <AudioPlayer
-                ref="audioPlayer"
-                :audio-url="audioUrl"
-                :file-type="currentFile.type"
-                :file-name="currentFile.name"
-                :start-at="currentFile.metaData.currentTime"
-                :bookmarks="bookmarks"
-                @updateCurrentTime="updateCurrentTime"
-                @fileCompleted="onFileCompleted"
-                @verAnterior="selectPrevious"
-                @verSiguiente="selectNext"
-              />
-            </div>
-            <div class="bookmarks-wrapper">
-              <BookmarkNavigation
-                v-if="bookmarks"
-                :bookmarks="bookmarks"
-                :current-file="currentFile"
-                @bookmarkAdded="onBookmarkAdded"
-                @bookmarkDeleted="onBookmarkDeleted"
-                @bookmarkUpdated="onBookmarkUpdated"
-              />
-            </div>
-
-            <!-- Files Drag Zone -->
-            <div class="dropzone-wrapper flex items-center justify-center">
-              <div class="dropzone flex items-center justify-center">
-                Drop 'em files!
-              </div>
-            </div>
-          </template>
-        </SidebarAndMain>
-      </div>
-    </div>
+        <BookmarkNavigation
+          v-if="bookmarks"
+          class="bookmarks-section"
+          :bookmarks="bookmarks"
+          :current-file="currentFile"
+          @bookmarkAdded="onBookmarkAdded"
+          @bookmarkDeleted="onBookmarkDeleted"
+          @bookmarkUpdated="onBookmarkUpdated"
+        />
+      </template>
+    </SidebarAndMain>
 
     <FileUpload v-if="filesToUpload" />
   </div>
@@ -90,6 +89,8 @@ import TreeNavigation from '@/components/tree/TreeNavigation.vue';
 import AudioPlayer from '@/components/audio-player/AudioPlayer.vue';
 import BookmarkNavigation from '@/components/bookmarks/BookmarkNavigation';
 import FileUpload from '@/components/shared/inputs/FileUpload';
+import CheckIcon from '@/components/shared/svg/CheckIcon';
+import HeadphonesIcon from '@/components/shared/svg/HeadphonesIcon';
 import { getPlayOnSelectEnabled } from '@/helpers/preferences';
 
 export default {
@@ -101,11 +102,15 @@ export default {
     AudioPlayer,
     BookmarkNavigation,
     FileUpload,
+    CheckIcon,
+    HeadphonesIcon,
   },
 
   data() {
     return {
       loading: true,
+      // The last file seen, if any, was already looked for
+      libraryInitialized: false,
       currentFile: null,
       currentTreeIndex: null,
       currentFileIndex: null,
@@ -124,7 +129,6 @@ export default {
     ...mapGetters({
       user: 'auth/user',
       arbol: 'tree/arbol',
-      currentFolder: 'tree/currentFolder',
       filesToUpload: 'fileUpload/filesToUpload',
     }),
 
@@ -132,7 +136,7 @@ export default {
       const entries = [];
       this.arbol.forEach((item, treeIndex) => {
         item.files.forEach((file, fileIndex) => {
-          if (file.lastInteraction) entries.push({ file, treeIndex, fileIndex });
+          if (file.lastInteraction && file._id !== this.currentFile?._id) entries.push({ file, treeIndex, fileIndex });
         });
       });
       entries.sort(
@@ -140,12 +144,14 @@ export default {
       );
       return entries.slice(0, 8);
     },
-  },
 
-  mounted() {
-    console.log(this.user);
-    console.log(this.arbol);
-    console.log(this.currentFile);
+    currentFolderName() {
+      if (this.currentFileIsShared) return 'Shared with me';
+      const item = this.arbol.find(({ files }) =>
+        files.some((file) => file._id === this.currentFile._id)
+      );
+      return item ? item.folder.name : '';
+    },
   },
 
   methods: {
@@ -340,10 +346,6 @@ export default {
       }
     },
 
-    hideSidebar() {
-      this.$refs.sidebarAndMain.toggleSidebar();
-    },
-
     openRecentFile({ treeIndex, fileIndex }) {
       this.$refs.treeNavigation.openFileWithIndexes(treeIndex, fileIndex);
     },
@@ -351,93 +353,126 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
-.sidebar-slot {
+<style lang="scss" scoped>
+.home {
   height: 100%;
 }
 
-.main-wrapper {
-  min-height: calc(100vh - var(--header-height));
-  min-height: calc(100dvh - var(--header-height));
-  &.dragging-over .dropzone-wrapper {
-    visibility: visible;
-    opacity: 1;
-  }
+.recently-played {
+  margin-bottom: var(--space-5);
 }
 
-.audio-player-wraper {
-  padding-top: 4rem;
-  max-width: 600px;
+.recently-played-title {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
-.recently-played-wraper {
-  padding-top: 4rem;
-  max-width: 600px;
+// Scrolls to the very edge of the screen, past the page's own margin
+.recently-played-list {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-1) var(--space-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
 
-  .recently-played-title {
-    margin: 0 0 0.75rem;
-    font-size: 1rem;
-    color: #a8a8a8;
-  }
+.recently-played-item {
+  flex-shrink: 0;
+  max-width: 200px;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  color: var(--text);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background-color 0.15s ease-out;
 
-  .recently-played-list {
-    gap: 0.75rem;
-    overflow-x: auto;
-    padding-bottom: 0.5rem;
-  }
-
-  .recently-played-item {
-    flex-shrink: 0;
-    max-width: 220px;
-    padding: 0.6rem 1rem;
-    border-radius: 8px;
-    background-color: #222;
+  .name,
+  .folder {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
+  }
 
-    .name {
-      display: block;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+  .name {
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
 
-    &:hover {
-      background-color: #333;
-      color: var(--color-2);
-    }
+  .folder {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
 
-    &.completed {
-      opacity: 0.6;
-    }
+  &:hover {
+    background: var(--surface-3);
   }
 }
 
-.bookmarks-wrapper {
-  margin: auto;
-  padding-top: 4rem;
-  max-width: 600px;
+.now-playing {
+  text-align: center;
 }
 
-.dropzone-wrapper {
-  position: absolute;
-  pointer-events: none;
-  user-select: none;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: calc(100vh - var(--header-height));
-  height: calc(100dvh - var(--header-height));
-  background: rgba(0, 0, 0, 1);
-  z-index: 15;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 200ms ease-out;
-  .dropzone {
-    width: 100%;
-    height: calc(90vh - var(--header-height));
-    height: calc(90dvh - var(--header-height));
-    border: 3px dashed #8af2e2;
-    pointer-events: none;
-    font-size: 2rem;
+.track-title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.track-folder {
+  margin-top: var(--space-1);
+  min-height: 1.4em;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 15vh var(--space-3) var(--space-5);
+  text-align: center;
+  text-wrap: balance;
+  color: var(--text-muted);
+  h1 {
+    margin: var(--space-3) 0 var(--space-1);
+    font-size: var(--text-lg);
+    font-weight: 600;
+    color: var(--text);
+  }
+  .open-library {
+    width: auto;
+    margin-top: var(--space-4);
+    padding-inline: var(--space-4);
+  }
+}
+
+.bookmarks-section {
+  margin-top: var(--space-5);
+}
+
+@media (min-width: 700px) {
+  .recently-played-list {
+    margin: 0;
+    padding-inline: 0;
+    scrollbar-width: thin;
+  }
+
+  .track-title {
+    font-size: var(--text-xl);
+  }
+
+  // The library is already on screen
+  .empty-state .open-library {
+    display: none;
   }
 }
 </style>

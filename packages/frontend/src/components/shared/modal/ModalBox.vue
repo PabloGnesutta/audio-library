@@ -1,18 +1,23 @@
 <template>
-  <div
-    class="backdrop z-100 fixed top-0 left-0 flex justify-center items-center"
-    @click.self="onClickBackdrop"
-  >
+  <div class="backdrop" @click.self="onClickBackdrop">
     <div
-      class="backdrop-content relative of-y-auto"
+      class="backdrop-content"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="title"
       :style="{ maxWidth, maxHeight }"
     >
-      <div @click="cerrarModal" class="close-icon absolute pointer">
-        &times;
+      <div class="top">
+        <h3 class="title">{{ title }}</h3>
+        <button
+          type="button"
+          class="close-icon icon-btn"
+          aria-label="Close"
+          @click="cerrarModal"
+        >
+          &times;
+        </button>
       </div>
-
-      <!-- Title -->
-      <h3 class="title text-center">{{ title }}</h3>
 
       <slot>
         <!-- Content -->
@@ -31,7 +36,6 @@ export default {
   },
   mounted() {
     document.addEventListener('keyup', this.handleEscape);
-    console.log(this.maxWidth);
   },
   beforeUnmount() {
     document.removeEventListener('keyup', this.handleEscape);
@@ -54,49 +58,46 @@ export default {
 
 <style lang="scss" scoped>
 .backdrop {
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
   background: rgba(0, 0, 0, 0.65);
 }
 
 .backdrop-content {
-  background: var(--color-4);
-  color: var(--color-text);
-  border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  width: 90%;
+  width: 100%;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  overflow-y: auto;
   white-space: normal;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
-  padding: 1.75rem;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
 .title {
-  max-width: 600px;
-  margin: 0 0 1.5rem;
-  padding-bottom: 1rem;
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 .close-icon {
-  top: 0.65rem;
-  right: 0.65rem;
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  font-size: 1.5rem;
-  line-height: 1;
-  color: rgba(255, 255, 255, 0.55);
-  transition: background-color 0.15s ease-out, color 0.15s ease-out;
-  &:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: var(--color-2);
-  }
+  margin-right: calc(-1 * var(--space-2));
+  font-size: var(--text-xl);
 }
 </style>

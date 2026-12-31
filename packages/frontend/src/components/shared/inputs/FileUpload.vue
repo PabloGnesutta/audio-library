@@ -3,16 +3,16 @@
     <div v-if="!minimized" class="backdrop" @click.self="closeModal"></div>
     <div class="content">
       <div class="top-bar">
-        <div class="placeholder"></div>
+        <h3>Upload files</h3>
         <div class="actions flex items-center">
-          <div class="icon" @click="toggleMinimize">&minus;</div>
-          <div class="icon" @click="closeModal">&times;</div>
+          <div class="icon-btn" role="button" aria-label="Minimize" @click="toggleMinimize">&minus;</div>
+          <div class="icon-btn" role="button" aria-label="Close" @click="closeModal">&times;</div>
         </div>
       </div>
 
       <FolderSelect
         v-model="selectedFolder"
-        label="Files' destination folder"
+        label="Upload to"
         class="folder-select-component"
       />
 
@@ -37,14 +37,14 @@
 
           <label
             for="file"
-            class="relative color-text-dark pointer font-normal"
+            class="relative pointer font-normal"
             :class="{ disabled: uploading }"
           >
-            <p>Drag files or touch here to upload</p>
+            <p>Drop audio files here, or tap to choose</p>
           </label>
         </div>
 
-        <div class="files-list relative color-text-dark w-full">
+        <div class="files-list relative w-full">
           <div
             v-for="item in items"
             :key="item.id"
@@ -57,12 +57,12 @@
             </span>
             <span v-if="isActive(item)" class="flex items-center">
               <span v-if="item.status === 'uploading'"
-                >uploading: {{ item.progress }}% &nbsp;
+                >Uploading {{ item.progress }}% &nbsp;
               </span>
-              <span v-else>processing &nbsp; </span>
+              <span v-else>Processing &nbsp; </span>
               <Spinner radius="20" />
             </span>
-            <span v-else-if="item.status === 'uploaded'">uploaded</span>
+            <span v-else-if="item.status === 'uploaded'">Uploaded</span>
             <span
               v-else
               class="remove-file-icon"
@@ -91,7 +91,7 @@
         </button>
       </form>
       <div v-if="minimized" class="minimized-overlay" @click="toggleMinimize">
-        <div v-if="uploading">Uploading files: {{ totalProgressPercent }}%</div>
+        <div v-if="uploading">Uploading files {{ totalProgressPercent }}%</div>
         <div
           v-else-if="items.length"
           class="flex items-center justify-between w-full"
@@ -153,7 +153,7 @@ export default {
       if (this.uploading) return 'Uploading...';
       if (this.noFileSelected) return 'No files selected';
       const onlyRetries = this.failedItems.length === this.pendingItems.length;
-      return onlyRetries ? 'Retry failed files' : 'Upload Files!';
+      return onlyRetries ? 'Retry failed files' : 'Upload files';
     },
 
     totalProgressPercent() {
@@ -393,192 +393,170 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
+// Above the header and the bottom navigation, like the other dialogs
 .file-upload {
   position: relative;
-  z-index: 20;
+  z-index: 100;
+  &.minimized {
+    z-index: 20;
+  }
 }
 
 .backdrop {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  background-color: rgba(0, 0, 0, 0.75);
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
 }
 
 .content {
-  transition: all 300ms ease-out;
   position: fixed;
-  width: 90%;
-  max-width: 650px;
-  bottom: 50%;
   right: 50%;
+  bottom: 50%;
+  width: calc(100% - 2 * var(--space-3));
+  max-width: 560px;
+  padding: var(--space-3) var(--space-4) var(--space-4);
   transform: translate(50%, 50%);
-  transform-origin: left;
-  border-radius: 10px;
-  padding: 1.5rem;
-  background-color: white;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
 }
 
 .top-bar {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  margin-bottom: var(--space-3);
+  h3 {
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
   .actions {
-    gap: 1rem;
-    .icon {
-      font-size: 1.75rem;
-      font-weight: bold;
-      padding: 0 0.5rem;
-      cursor: pointer;
-      color: black;
-      &:hover {
-        color: coral;
-      }
-    }
+    margin-right: calc(-1 * var(--space-2));
+    font-size: var(--text-xl);
   }
 }
 
 .minimized .content {
-  border-radius: 0;
-  width: 170px;
-  height: 32px;
+  right: var(--space-2);
+  bottom: calc(var(--bottom-nav-height) + var(--space-2));
+  width: 220px;
+  height: 48px;
+  padding: 0;
   overflow: hidden;
-  right: 5px;
-  bottom: 5px;
-  transform: translate(0, 0);
+  transform: none;
+  border-radius: var(--radius-md);
 }
 
 .minimized-overlay {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   z-index: 100;
   display: flex;
   align-items: center;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  background: var(--surface-3);
   cursor: pointer;
-  font-size: 14px;
-  color: black;
-  background-color: white;
-  padding: 0.75rem 0.75rem;
-  transition: background-color 200ms ease-out;
-  &:hover {
-    background-color: #45ff83;
-  }
   .failed-count {
-    color: #8f1414;
+    color: var(--danger);
   }
   .close-icon-minimized {
-    font-size: 1.5rem;
-    font-weight: bold;
-    &:hover {
-      color: red;
-    }
+    padding: var(--space-2);
+    margin-right: calc(-1 * var(--space-2));
+    font-size: var(--text-xl);
+    line-height: 1;
   }
 }
 
 .folder-select-component {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--space-3);
 }
 
 .drop-zone {
-  border: 2px dashed rgb(121, 121, 121);
-  border-radius: 6px;
   position: relative;
-  padding: 3rem;
-  transition: background-color 200ms ease-out;
-  &:hover {
-    background-color: #a4e6e6;
-  }
+  padding: var(--space-5) var(--space-3);
+  text-align: center;
+  color: var(--text-muted);
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  transition: background-color 200ms ease-out, border-color 200ms ease-out;
+  &:hover,
   &.bg-active {
-    background-color: #a4e6e6;
-  }
-  label {
-    font-size: 1.25rem;
-    white-space: normal;
-    text-align: center;
-    font-weight: normal;
-    margin: 1em 0;
-    &.disabled {
-      cursor: default;
-    }
+    border-color: var(--accent);
+    background: var(--accent-soft);
   }
   .file-input {
-    opacity: 0;
-    overflow: hidden;
     position: absolute;
-    top: 0;
-    left: 0;
+    inset: 0;
+    z-index: 10;
     width: 100%;
     height: 100%;
-    z-index: 10;
-    padding: 0;
-  }
-  .file-input:not(:disabled),
-  .file-input:not(.disabled) {
-    cursor: pointer;
+    opacity: 0;
+    &:not(:disabled) {
+      cursor: pointer;
+    }
   }
 }
 
 // FILES LIST
 
 .files-list {
-  margin-top: 0.5rem;
-  border-radius: 4px;
+  margin-top: var(--space-2);
   max-height: 30vh;
   overflow-y: auto;
   .file-row {
-    background-color: #ebebeb;
-    margin-bottom: 0.25rem;
-    border-radius: 4px;
-    padding-right: 0.75rem;
-    cursor: default;
+    min-height: var(--tap);
+    margin-bottom: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+    background: var(--surface-1);
+    border-radius: var(--radius-sm);
     .file-name {
-      padding: 0.75rem;
       min-width: 0;
+      margin-right: var(--space-2);
       overflow-wrap: anywhere;
     }
     .file-error {
       display: block;
-      font-size: 0.85rem;
-      font-weight: normal;
-      color: #8f1414;
-    }
-    &:hover .file-name {
-      font-weight: bold;
+      color: var(--danger);
     }
     .remove-file-icon {
-      font-size: 1.75rem;
-      font-weight: bold;
+      padding: 0 var(--space-2);
+      margin-right: calc(-1 * var(--space-2));
+      font-size: var(--text-xl);
+      line-height: 1;
+      color: var(--text-muted);
       cursor: pointer;
       &:hover {
-        color: red;
+        color: var(--danger);
       }
     }
     &.status-error {
-      background-color: #ffc9c9;
+      background: var(--danger-surface);
     }
     &.status-uploaded {
-      background-color: #a4e6e6;
+      color: var(--accent);
     }
   }
 }
 
 .rejected-files {
-  margin-top: 0.5rem;
+  margin-top: var(--space-2);
+  padding-left: var(--space-1);
   max-height: 20vh;
   overflow-y: auto;
-  font-size: 0.9rem;
-  color: #8f1414;
+  font-size: var(--text-sm);
+  color: var(--danger);
   overflow-wrap: anywhere;
+  ul {
+    padding-left: var(--space-3);
+  }
 }
 
 .btn {
-  margin-top: 1rem;
-  border-radius: 6px;
+  margin-top: var(--space-3);
 }
 </style>

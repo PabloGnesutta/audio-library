@@ -32,7 +32,7 @@ export default {
   border-right-style: solid;
   border-bottom-style: solid;
   border-radius: 50%;
-  border-color: #e15b64;
+  border-color: currentColor;
   border-width: 2px;
 }
 

@@ -10,7 +10,7 @@
         ref="search-input"
         v-model="query"
         type="text"
-        placeholder="Search bookmark labels and notes..."
+        placeholder="Search labels and notes"
         @input="onQueryChange"
       />
 
@@ -113,49 +113,44 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .bookmark-search {
   min-height: 300px;
-  padding: 1rem 0;
-}
-
-input {
-  width: 100%;
-  font-size: 1rem;
 }
 
 .results-list {
-  margin-top: 1rem;
+  margin-top: var(--space-2);
 }
 
 .status {
-  opacity: 0.6;
-  padding: 0.5rem 0;
+  padding: var(--space-3) 0;
+  color: var(--text-muted);
 }
 
 .result-row {
-  padding: 0.6rem 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: var(--space-2);
+  margin: 0 calc(-1 * var(--space-2));
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
   &:hover {
-    color: var(--color-2);
+    background: var(--surface-3);
   }
 }
 
 .result-label {
-  font-weight: bold;
+  font-weight: 500;
 }
 
 .result-content {
-  font-size: 0.85rem;
-  opacity: 0.7;
+  font-size: var(--text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  margin-top: 0.15rem;
 }
 
+.result-content,
 .result-meta {
-  opacity: 0.6;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 </style>

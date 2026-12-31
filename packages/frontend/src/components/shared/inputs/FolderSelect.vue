@@ -67,38 +67,41 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .folder-select {
   position: relative;
-  color: var(--color-text);
 }
 
 .input {
-  border-radius: var(--radius-sm);
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  background: #333;
-  padding: 0.5rem 1rem;
+  min-height: var(--tap);
+  padding: 0 0.75rem;
+  background: var(--surface-0);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 .dropdown {
   position: absolute;
-  width: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: #333;
   z-index: 11;
+  width: 100%;
   max-height: 300px;
+  margin-top: var(--space-1);
+  padding: var(--space-1);
   overflow-y: auto;
-  transform: translateY(4px);
-  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   .item {
-    padding: 0.5rem 1rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     &:hover {
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--surface-3);
     }
   }
 }

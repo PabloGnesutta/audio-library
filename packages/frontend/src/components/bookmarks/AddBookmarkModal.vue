@@ -1,38 +1,46 @@
 <template>
-  <ModalBox
-    title="Create new bookmark"
-    max-width="446px"
-    @cerrarModal="closeModal"
-  >
+  <ModalBox title="New bookmark" max-width="446px" @cerrarModal="closeModal">
     <form class="new-bookmark">
-      <div class="inputs flex items-center">
-        <div>
-          <label class="base-label">Label</label>
-          <input ref="new-bookmark-label" v-model="label" type="text" />
+      <div class="inputs">
+        <div class="label-field">
+          <label class="base-label" for="new-bookmark-label">Label</label>
+          <input
+            id="new-bookmark-label"
+            ref="new-bookmark-label"
+            v-model="label"
+            type="text"
+          />
         </div>
         <div>
-          <label class="base-label">Time</label>
+          <span class="base-label">Time</span>
           <div class="time select-none">{{ toHHMMSS(currentTime) }}</div>
         </div>
       </div>
-      <div class="content-input">
-        <label class="base-label">Notes</label>
-        <div class="content-input-row">
-          <textarea v-model="content" rows="4" placeholder="Take a note..." />
-          <span
-            v-if="speechSupported"
-            class="icon mic pointer"
-            :class="{ listening }"
-            @click.prevent="toggleListening"
-          >
-            <MicrophoneIcon width="18" />
-          </span>
-        </div>
+      <label class="base-label" for="new-bookmark-notes">Notes</label>
+      <div class="content-input-row">
+        <textarea
+          id="new-bookmark-notes"
+          v-model="content"
+          rows="4"
+          placeholder="Take a note..."
+        />
+        <button
+          v-if="speechSupported"
+          type="button"
+          class="icon-btn mic"
+          :class="{ listening }"
+          aria-label="Dictate"
+          @click.prevent="toggleListening"
+        >
+          <MicrophoneIcon width="16" />
+        </button>
       </div>
-      <div class="buttons">
-        <div class="btn btn-secondary" @click="closeModal">Cancel</div>
+      <div class="dialog-buttons">
+        <button type="button" class="btn btn-secondary" @click="closeModal">
+          Cancel
+        </button>
         <button class="btn btn-primary" @click.prevent="addBookmark">
-          Confirm
+          Save
         </button>
       </div>
     </form>
@@ -131,71 +139,38 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
-.new-bookmark {
+<style lang="scss" scoped>
+.inputs {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
 
-  .inputs {
-    gap: 0.5rem;
-    margin-bottom: 2rem;
-    label {
-      display: block;
-    }
+.label-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.time {
+  line-height: var(--tap);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand);
+}
+
+.content-input-row {
+  position: relative;
+  textarea {
+    display: block;
+    resize: vertical;
+    padding-right: var(--tap);
   }
-
-  input,
-  .time {
-    font-size: 1rem;
-  }
-
-  .time {
-    padding: 0.75rem;
-    background-color: rgba(255, 255, 255, 0.08);
-    border-radius: 6px;
-  }
-
-  .content-input {
-    width: 100%;
-    margin-bottom: 2rem;
-
-    label {
-      display: block;
-    }
-
-    .content-input-row {
-      position: relative;
-
-      textarea {
-        width: 100%;
-        font-family: inherit;
-        font-size: 1rem;
-        resize: vertical;
-        padding-right: 2.5rem;
-      }
-
-      .icon.mic {
-        position: absolute;
-        right: 0.5rem;
-        bottom: 0.5rem;
-        padding: 0.25rem;
-        &:hover {
-          color: var(--color-2);
-        }
-        &.listening {
-          color: var(--color-1);
-        }
-      }
-    }
-  }
-
-  .buttons {
-    display: flex;
-    gap: 1em;
-    .btn {
-      border-radius: 6px;
-      text-align: center;
+  .mic {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    &.listening {
+      color: var(--accent);
     }
   }
 }

@@ -1,10 +1,19 @@
 <template>
-  <div class="color-3 flex justify-center gap-1">
-    <div class="icon p-0.5 pointer select-none" @click="speedDown">&minus;</div>
-    <div class="value p-0.5 pointer select-none" @click="resetPlaybackRate">
+  <div class="playback-rate select-none">
+    <button type="button" class="step" aria-label="Slower" @click="speedDown">
+      &minus;
+    </button>
+    <button
+      type="button"
+      class="value"
+      title="Playback speed (click to reset)"
+      @click="resetPlaybackRate"
+    >
       {{ playbackRate }}x
-    </div>
-    <div class="icon p-0.5 pointer select-none" @click="speedUp">&plus;</div>
+    </button>
+    <button type="button" class="step" aria-label="Faster" @click="speedUp">
+      &plus;
+    </button>
   </div>
 </template>
 
@@ -28,14 +37,35 @@ export default {
 };
 </script>
 
-<style scoped>
-.icon {
-  font-size: 1.5rem;
-}
-.value {
+<style lang="scss" scoped>
+.playback-rate {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 56px;
+  background: var(--surface-2);
+  border-radius: var(--radius-full);
+}
+
+button {
+  height: var(--tap);
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  &:hover {
+    background: var(--surface-3);
+  }
+}
+
+.step {
+  width: var(--tap);
+  font-size: var(--text-lg);
+  color: var(--text-muted);
+}
+
+.value {
+  min-width: 52px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 </style>

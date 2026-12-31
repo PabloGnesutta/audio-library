@@ -1,15 +1,66 @@
 <template>
-  <div class="tree-navigation">
+  <div
+    class="tree-navigation"
+    :class="{ 'has-selection': selectedFiles.length }"
+  >
     <!-- TREE HEADER -->
-    <div class="tree-header bg-4 color-text m-0">
-      <!-- left -->
-      <div class="left flex items-center">
-        <span class="sidebar-hider p-0.5" @click="hideSidebar"
-          ><ArrowLeftIcon width="30"
-        /></span>
+    <div class="tree-header">
+      <h2>Library</h2>
+      <div class="tree-header-actions">
+        <button
+          type="button"
+          class="icon-btn"
+          aria-label="Search bookmarks"
+          title="Search bookmarks"
+          @click="openBookmarkSearch"
+        >
+          <BookmarkSearchIcon width="24" />
+        </button>
+        <button
+          type="button"
+          class="icon-btn"
+          aria-label="New folder"
+          title="New folder"
+          @click="promptAddFolder"
+        >
+          <FolderPlusIcon width="22" />
+        </button>
+        <button
+          type="button"
+          class="icon-btn"
+          aria-label="Upload files"
+          title="Upload files"
+          @click="openFileUpload"
+        >
+          <UploadIcon width="22" />
+        </button>
+      </div>
+    </div>
 
-        <h3 class="inline-block p-0.5 default">Files</h3>
+    <!-- FILE SEARCH -->
+    <FileSearchBox @fileSelected="goToFileSearchResult" />
 
+    <div class="tree-scroll">
+      <!-- TAG FILTER -->
+      <div v-if="allTags.length" class="tag-filter-row">
+        <button
+          type="button"
+          v-for="tag in allTags"
+          :key="tag"
+          class="tag-chip"
+          :aria-pressed="activeTagFilters.includes(tag)"
+          :class="{ active: activeTagFilters.includes(tag) }"
+          @click="toggleTagFilter(tag)"
+        >
+          {{ tag }}
+        </button>
+      </div>
+
+      <SharedWithMe @openSharedFile="onOpenSharedFile" />
+
+      <!-- FOLDERS -->
+      <div class="folders-title">
+        <h3>Folders</h3>
         <select
           class="sort-select"
           aria-label="Sort files by"
@@ -26,78 +77,46 @@
           </option>
         </select>
       </div>
-
-      <!-- right -->
-      <div class="right tree-header-actions flex items-center">
-        <span class="icon" @click="openBookmarkSearch">
-          <SearchIcon width="24" />
-        </span>
-        <span class="icon" @click="openFileUpload">
-          <UploadIcon width="28" />
-        </span>
-        <span class="icon" @click="promptAddFolder">
-          <FolderPlusIcon width="28" />
-        </span>
-      </div>
-    </div>
-
-    <!-- FILE SEARCH -->
-    <FileSearchBox @fileSelected="goToFileSearchResult" />
-
-    <!-- TAG FILTER -->
-    <div v-if="allTags.length" class="tag-filter-row flex items-center">
-      <span
-        v-for="tag in allTags"
-        :key="tag"
-        class="tag-chip pointer"
-        :class="{ active: activeTagFilters.includes(tag) }"
-        @click="toggleTagFilter(tag)"
-        >{{ tag }}</span
-      >
-    </div>
-
-    <SharedWithMe @openSharedFile="onOpenSharedFile" />
-
-    <!-- FOLDERS -->
-    <div class="folders-container" v-drop-files="{ folder: currentFolder }">
-      <div
-        class="folder-row-wrapper"
-        v-for="(item, treeIndex) in _tree"
-        :key="item.folder.id"
-        :class="{ desplegada: foldersStatus[treeIndex] === 'DESPLEGADA' }"
-      >
-        <FolderRow
-          :unfolded="foldersStatus[treeIndex] === 'DESPLEGADA'"
-          :folder="item.folder"
-          :files="item.files"
-          :loaded="item.loaded"
-          :treeIndex="treeIndex"
-          :selected="currentFolder.id === item.folder.id"
-          @onFolderClick="toggleFolder(treeIndex)"
-          @openFolderShareMenu="openFolderShareMenu"
-        />
-        <!-- FILES -->
+      <div class="folders-container" v-drop-files="{ folder: currentFolder }">
         <div
-          class="files-wrapper h-auto of-y-hidden"
-          v-drop-files="{ folder: item.folder }"
-          @click="selectFolder(item.folder)"
+          class="folder-row-wrapper"
+          v-for="(item, treeIndex) in _tree"
+          :key="item.folder.id"
+          :class="{ desplegada: foldersStatus[treeIndex] === 'DESPLEGADA' }"
         >
+          <FolderRow
+            :unfolded="foldersStatus[treeIndex] === 'DESPLEGADA'"
+            :folder="item.folder"
+            :files="item.files"
+            :loaded="item.loaded"
+            :treeIndex="treeIndex"
+            :selected="currentFolder.id === item.folder.id"
+            @onFolderClick="toggleFolder(treeIndex)"
+            @openFolderShareMenu="openFolderShareMenu"
+          />
+          <!-- FILES -->
           <div
-            v-for="(file, fileIndex) in item.files"
-            v-show="fileMatchesTagFilter(file)"
-            :key="file._id"
-            draggable="true"
-            @dragstart="onFileDragStart($event, item.folder, file)"
+            class="files-wrapper"
+            v-drop-files="{ folder: item.folder }"
+            @click="selectFolder(item.folder)"
           >
-            <FileRow
-              :file="file"
-              :active="activeFile._id === file._id"
-              :is-last-seen="item.folder.lastFileSeen == file._id"
-              :status="filesStatus[file._id]"
-              :selected="isFileSelected(file)"
-              @openFile="openFileWithIndexes(treeIndex, fileIndex)"
-              @toggleFileSelected="toggleFileSelected(file, $event)"
-            />
+            <div
+              v-for="(file, fileIndex) in item.files"
+              v-show="fileMatchesTagFilter(file)"
+              :key="file._id"
+              draggable="true"
+              @dragstart="onFileDragStart($event, item.folder, file)"
+            >
+              <FileRow
+                :file="file"
+                :active="activeFile._id === file._id"
+                :is-last-seen="item.folder.lastFileSeen == file._id"
+                :status="filesStatus[file._id]"
+                :selected="isFileSelected(file)"
+                @openFile="openFileWithIndexes(treeIndex, fileIndex)"
+                @toggleFileSelected="toggleFileSelected(file, $event)"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -124,33 +143,66 @@
 
     <!-- multiple-file actions -->
     <div
-      class="multiple-file-actions flex items-center"
+      class="multiple-file-actions"
       :class="{ visible: selectedFiles.length }"
     >
-      <div class="left flex items-center">
-        <span class="info select-none"
-          >{{ selectedFiles.length }} files selected</span
-        >
-      </div>
-      <div class="right flex items-center">
-        <span class="icon" @click="openTagsMultipleFilesMenu">
-          <TagIcon width="26" />
-        </span>
-        <span class="icon" @click="markMultipleFilesComplete">
-          <CheckIcon width="26" />
-        </span>
-        <span class="icon" @click="openMoveMultipleFilesMenu">
-          <FolderIcon width="26" />
-        </span>
-        <span class="icon" @click="openShareMultipleFilesMenu">
-          <ShareIcon width="26" />
-        </span>
-        <span class="icon" @click="deleteMultipleFiles">
-          <TrashIcon width="26" />
-        </span>
-      </div>
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="Clear selection"
+        title="Clear selection"
+        @click="selectedFiles = []"
+      >
+        <CancelIcon width="14" />
+      </button>
+      <span class="info select-none">{{ selectedFiles.length }} selected</span>
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="Edit tags"
+        title="Edit tags"
+        @click="openTagsMultipleFilesMenu"
+      >
+        <TagIcon width="20" />
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="Mark as completed"
+        title="Mark as completed"
+        @click="markMultipleFilesComplete"
+      >
+        <CheckIcon width="20" />
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="Move to folder"
+        title="Move to folder"
+        @click="openMoveMultipleFilesMenu"
+      >
+        <FolderIcon width="20" />
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="Share"
+        title="Share"
+        @click="openShareMultipleFilesMenu"
+      >
+        <ShareIcon width="20" />
+      </button>
+      <button
+        type="button"
+        class="icon-btn danger"
+        aria-label="Delete"
+        title="Delete"
+        @click="deleteMultipleFiles"
+      >
+        <TrashIcon width="20" />
+      </button>
     </div>
-    <div class="drag-image files-wrapper">
+    <div class="drag-image">
       <div
         v-for="file in selectedFiles"
         :key="file._id"
@@ -181,14 +233,13 @@ import MoveFiles from '@/components/tree/popups/MoveFiles';
 import TagsModal from '@/components/tree/popups/TagsModal';
 import ShareModal from '@/components/tree/popups/ShareModal';
 import BookmarkSearchModal from '@/components/bookmarks/BookmarkSearchModal';
-import ArrowLeftIcon from '@/components/shared/svg/ArrowLeftIcon';
+import BookmarkSearchIcon from '@/components/shared/svg/BookmarkSearchIcon';
+import CancelIcon from '@/components/shared/svg/CancelIcon';
 import FolderIcon from '@/components/shared/svg/FolderIcon';
 import FolderPlusIcon from '@/components/shared/svg/FolderPlusIcon';
-import TrashCanIcon from '@/components/shared/svg/TrashCanIcon';
 import TrashIcon from '@/components/shared/svg/TrashIcon';
 import TagIcon from '@/components/shared/svg/TagIcon';
 import CheckIcon from '@/components/shared/svg/CheckIcon';
-import SearchIcon from '@/components/shared/svg/SearchIcon';
 import ShareIcon from '@/components/shared/svg/ShareIcon';
 
 export default {
@@ -207,14 +258,13 @@ export default {
     TagsModal,
     ShareModal,
     BookmarkSearchModal,
-    ArrowLeftIcon,
+    BookmarkSearchIcon,
+    CancelIcon,
     FolderIcon,
     FolderPlusIcon,
     TrashIcon,
-    TrashCanIcon,
     TagIcon,
     CheckIcon,
-    SearchIcon,
     ShareIcon,
   },
   data() {
@@ -282,10 +332,11 @@ export default {
       }
     },
 
-    initialize(initPlaybackAfterParse) {
+    async initialize(initPlaybackAfterParse) {
       if (initPlaybackAfterParse && this.lastFileSeen) {
-        this.openLastFileSeen(this.lastFileSeen, this.lastFolderSeen);
+        await this.openLastFileSeen(this.lastFileSeen, this.lastFolderSeen);
       }
+      this.$emit('initialized');
     },
 
     selectFolder(folder) {
@@ -434,7 +485,7 @@ export default {
 
     async deleteFile(file, promptConfirm = true, unselectFilesAfterDelete) {
       if (promptConfirm) {
-        if (!confirm(`Sure you want to delete ${file.name}?`)) return;
+        if (!confirm(`Delete ${file.name}?`)) return;
       }
       try {
         this.filesStatus[file._id] = 'deleting';
@@ -461,7 +512,9 @@ export default {
     },
 
     deleteMultipleFiles() {
-      if (!confirm(`${this.selectedFiles.length} will be deleted. Confirm?`)) {
+      const { length } = this.selectedFiles;
+      const files = length === 1 ? '1 file' : `${length} files`;
+      if (!confirm(`Delete ${files}?`)) {
         return;
       }
       this.selectedFiles.forEach((file) => {
@@ -514,167 +567,183 @@ export default {
       this.setFilesToUpload([]);
       this.setFilesTargetFolder(this.currentFolder);
     },
-
-    hideSidebar() {
-      this.$emit('ocultarSidebar');
-    },
   },
 };
 </script>
 
 <style lang="scss" scoped>
-.drag-image {
-  position: absolute;
-  z-index: -999;
-  background: var(--color-1);
-  color: black;
-  .file-drag-image {
-    padding: 0.75rem;
-  }
-}
 .tree-navigation {
-  --tree-header-height: 64px;
-  height: 100%;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
 }
 
 .tree-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  // Only the sort select gives way when the sidebar is narrow.
-  .left {
-    min-width: 0;
-    > :not(.sort-select) {
-      flex-shrink: 0;
-    }
+  flex-shrink: 0;
+  gap: var(--space-2);
+  height: 60px;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  h2 {
+    font-size: var(--text-lg);
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
   .tree-header-actions {
+    display: flex;
     flex-shrink: 0;
-    gap: 0.5rem;
-    .icon {
-      cursor: pointer;
-      padding: 1rem 0.5rem;
-      &:hover {
-        color: var(--color-2);
-      }
+  }
+}
+
+// Everything under the search box scrolls together
+.tree-scroll {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
+}
+
+.has-selection .tree-scroll {
+  padding-bottom: 72px;
+}
+
+.tag-filter-row {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  .tag-chip {
+    flex-shrink: 0;
+    min-height: 36px;
+    padding: 0 0.875rem;
+    font-size: var(--text-sm);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    &.active {
+      font-weight: 600;
+      color: var(--on-accent);
+      background: var(--accent);
+      border-color: var(--accent);
     }
+  }
+}
+
+.folders-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-3);
+  min-height: var(--tap);
+  h3 {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-muted);
   }
 }
 
 .sort-select {
-  min-width: 0;
-  background: #333;
-  color: var(--color-text);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  // iOS zooms in on fields with a smaller font
+  font-size: var(--text-base);
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 0.5rem 0.4rem;
-  font-size: 0.85rem;
-  text-overflow: ellipsis;
   cursor: pointer;
 }
 
-.tag-filter-row {
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0.5rem 1rem;
-  .tag-chip {
-    background-color: #333;
-    color: #dfdfdf;
-    border-radius: 999px;
-    padding: 0.15rem 0.7rem;
-    font-size: 0.8rem;
-    &:hover {
-      color: var(--color-2);
-    }
-    &.active {
-      background-color: var(--color-1);
-      color: black;
-    }
-  }
-}
-
 .folders-container {
-  position: relative;
-  padding-bottom: 5em;
-  overflow-y: scroll;
+  // Files can be dropped on the empty space under the last folder too
+  flex: 1 0 auto;
+  padding-bottom: var(--space-5);
   &.dragging-over {
-    outline: 2px dashed #dedede;
+    outline: 2px dashed var(--accent);
     outline-offset: -2px;
-  }
-  height: calc(100vh - var(--header-height) - var(--tree-header-height));
-  height: calc(
-    100dvh - var(--header-height) - var(--tree-header-height)
-  );
-  &::-webkit-scrollbar {
-    width: 12px;
-    height: 0;
-    background: rgb(34, 34, 34);
-  }
-  &::-webkit-scrollbar-thumb {
-    width: 16px;
-    height: 0;
-    background: teal;
-    &:hover {
-      background: rgb(0, 173, 173);
-    }
   }
 }
 
 .files-wrapper {
-  border: 2px dashed transparent;
+  border: 1px dashed transparent;
   transition: background-color 200ms ease-out;
-  &:not(.drag-image) {
-    height: 0;
-  }
   &.dragging-over {
-    border-color: white;
-    background-color: #1e4648;
+    border-color: var(--accent);
+    background: var(--accent-soft);
   }
 }
 
-.folder-row-wrapper.desplegada .files-wrapper {
-  height: auto;
+.folder-row-wrapper:not(.desplegada) .files-wrapper {
+  display: none;
+}
+
+.drag-image {
+  position: absolute;
+  z-index: -999;
+  color: var(--on-accent);
+  background: var(--accent);
+  .file-drag-image {
+    padding: 0.75rem;
+  }
 }
 
 .multiple-file-actions {
-  justify-content: space-between;
-  gap: 1rem;
   position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  background: #d6d6d6;
-  font-weight: bold;
-  padding: 1.5rem 1rem;
-  border-top-left-radius: 8px;
-  border-top-right-radius: 8px;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: var(--space-2);
+  display: flex;
+  align-items: center;
+  padding: var(--space-1);
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
-  transition: transform 250ms ease-out;
-  transform: translateY(100%);
+  visibility: hidden;
+  transform: translateY(calc(100% + var(--space-3)));
+  transition: transform 200ms ease-out, visibility 200ms;
   &.visible {
-    transform: translateY(0);
+    visibility: visible;
+    transform: none;
   }
-  .left {
-    .info {
-      color: black;
-    }
+  .info {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .right {
-    gap: 1rem;
-  }
-  .icon {
-    color: black;
-    cursor: pointer;
+  .icon-btn {
+    color: var(--text);
     &:hover {
-      color: var(--color-3);
+      background: var(--surface-1);
+    }
+    &.danger {
+      color: var(--danger);
     }
   }
 }
 
-@media screen and (min-width: 700px) {
-  .sidebar-hider {
-    display: none;
+@media (max-width: 400px) {
+  .multiple-file-actions .icon-btn {
+    width: 40px;
+  }
+}
+
+@media (min-width: 700px) {
+  .sort-select {
+    font-size: var(--text-sm);
   }
 }
 </style>

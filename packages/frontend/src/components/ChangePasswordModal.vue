@@ -32,8 +32,8 @@
         />
       </label>
 
-      <div class="buttons">
-        <div class="btn btn-secondary" @click="resetState">Cancel</div>
+      <div class="dialog-buttons">
+        <button type="button" class="btn btn-secondary" @click="resetState">Cancel</button>
         <button class="btn btn-primary" type="submit" :disabled="loading">
           Save
         </button>
@@ -102,33 +102,23 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .change-password-modal {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding: 1rem 0;
+  gap: var(--space-3);
 }
 
 label {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  font-size: 0.9rem;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
-input {
-  width: 100%;
-  font-size: 1rem;
-}
-
-.buttons {
-  display: flex;
-  gap: 1em;
-  margin-top: 0.5rem;
-  .btn {
-    border-radius: 6px;
-    text-align: center;
-  }
+.dialog-buttons {
+  margin-top: var(--space-2);
 }
 </style>

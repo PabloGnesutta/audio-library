@@ -69,6 +69,51 @@ describe('AudioPlayer playback rate memory', () => {
   });
 });
 
+describe('AudioPlayer resume', () => {
+  const mountAt = async (startAt) => {
+    const wrapper = mountPlayer();
+    wrapper.vm.$store.state.pageFirstInteraction = true;
+    await wrapper.setProps({ startAt });
+    return wrapper;
+  };
+
+  test('offers to resume only when there is a saved position', async () => {
+    expect((await mountAt(0)).find('.resume').exists()).toBe(false);
+    expect((await mountAt(214)).find('.resume').text()).toBe('Resume at 03:34');
+  });
+
+  test('plays, and does not throw while the audio url is still being fetched', async () => {
+    const wrapper = await mountAt(214);
+    await wrapper.find('.resume').trigger('click');
+    wrapper.vm.AP = { play: vi.fn(), pause: vi.fn() };
+    await wrapper.find('.resume').trigger('click');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.AP.play).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AudioPlayer progress bar', () => {
+  // Regression: the drag only ended on mouseup, so after dragging with a
+  // finger the next tap anywhere else moved the position again.
+  test('a drag with a finger ends when the finger is lifted', () => {
+    const wrapper = mountPlayer();
+    document.body.appendChild(wrapper.element);
+    wrapper.vm.AP = { currentTime: 0, duration: 100, pause: vi.fn() };
+    wrapper.vm.progressBarWidth = 100;
+    const move = (clientX) =>
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX }));
+
+    wrapper.vm.onProgressBarMousedown({});
+    move(80);
+    expect(wrapper.vm.AP.currentTime).toBe(80);
+
+    document.dispatchEvent(new Event('touchend'));
+    move(50);
+    expect(wrapper.vm.AP.currentTime).toBe(80);
+    wrapper.element.remove();
+  });
+});
+
 describe('AudioPlayer sleep timer', () => {
   test('clicking cycles through the preset durations and back to off', async () => {
     const wrapper = mountPlayer();

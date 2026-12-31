@@ -1,76 +1,111 @@
 <template>
-  <div class="bookmark-navigation p-1">
-    <!-- Agregar Marcador -->
-    <div class="add-bookmark-btn-container">
-      <button class="btn btn-primary" @click.prevent="openAddBookmarkModal">
-        <AddBookmarkIcon width="30" />
+  <section class="bookmark-navigation">
+    <div class="top">
+      <h2 class="heading">
+        Bookmarks
+        <span v-if="bookmarks.length" class="count">{{ bookmarks.length }}</span>
+      </h2>
+      <button
+        type="button"
+        class="add-bookmark"
+        @click.prevent="openAddBookmarkModal"
+      >
+        <AddBookmarkIcon width="16" />
+        Add bookmark
       </button>
     </div>
 
-    <h4 class="heading"><span class="underline">Bookmarks</span></h4>
-
-    <div class="no-bookmarks" v-if="bookmarks.length === 0">
-      &nbsp; There are no bookmarks for this file yet
-    </div>
+    <p v-if="bookmarks.length === 0" class="no-bookmarks">
+      No bookmarks yet. Add one to save this moment, with a note if you like.
+    </p>
 
     <div class="bookmarks-list">
       <div
         v-for="(bookmark, b) in bookmarks"
         :key="bookmark._id"
-        class="flex justify-between items-center"
+        class="bookmark-row"
         @mouseenter="onMouseenter(bookmark)"
         @mouseleave="onMouseleave(bookmark)"
       >
         <!-- left -->
-        <div class="left" @click="goToBookmark(bookmark)">
-          <div v-if="!bookmakrsBeignEdited[b]">
-            <div>
-              <span> {{ toHHMMSS(bookmark.time) }} | </span>
-              <span>{{ bookmark.label }}</span>
-            </div>
-            <div v-if="bookmark.content" class="bookmark-content select-none">
-              {{ bookmark.content }}
-            </div>
+        <button
+          v-if="!bookmakrsBeignEdited[b]"
+          type="button"
+          class="left"
+          @click="goToBookmark(bookmark)"
+        >
+          <span class="time">{{ toHHMMSS(bookmark.time) }}</span>
+          <span class="text">
+            <span class="label">{{ bookmark.label }}</span>
+            <span v-if="bookmark.content" class="bookmark-content">{{
+              bookmark.content
+            }}</span>
+          </span>
+        </button>
+        <form v-else class="edit-bookmark-form">
+          <input
+            :ref="'label_' + b"
+            v-model="editableLabel"
+            type="text"
+            aria-label="Label"
+          />
+          <div class="content-input-row">
+            <textarea
+              v-model="editableContent"
+              rows="3"
+              aria-label="Notes"
+              placeholder="Take a note..."
+            />
+            <button
+              v-if="speechSupported"
+              type="button"
+              class="icon-btn mic"
+              :class="{ listening }"
+              aria-label="Dictate"
+              @click.prevent="toggleListening"
+            >
+              <MicrophoneIcon width="14" />
+            </button>
           </div>
-          <div v-else>
-            <form class="edit-bookmark-form">
-              <input :ref="'label_' + b" v-model="editableLabel" type="text" />
-              <div class="content-input-row">
-                <textarea
-                  v-model="editableContent"
-                  rows="3"
-                  placeholder="Take a note..."
-                />
-                <span
-                  v-if="speechSupported"
-                  class="icon mic pointer"
-                  :class="{ listening }"
-                  @click.prevent="toggleListening"
-                >
-                  <MicrophoneIcon width="16" />
-                </span>
-              </div>
-              <button @click.prevent="confirmEdit(b)" hidden></button>
-            </form>
-          </div>
-        </div>
+          <button @click.prevent="confirmEdit(b)" hidden></button>
+        </form>
 
         <!-- right -->
-        <div class="right" v-if="!bookmakrsBeignEdited[b]">
-          <span class="icon edit" @click="startEdit(b)"
-            ><PenIcon width="16" />
-          </span>
-          <span class="icon delete" @click="deleteBookmark(bookmark, b)"
-            ><RemoveBookmarkIcon width="16" />
-          </span>
+        <div v-if="!bookmakrsBeignEdited[b]" class="right">
+          <button
+            type="button"
+            class="icon-btn edit"
+            aria-label="Edit bookmark"
+            @click="startEdit(b)"
+          >
+            <PenIcon width="16" />
+          </button>
+          <button
+            type="button"
+            class="icon-btn delete"
+            aria-label="Delete bookmark"
+            @click="deleteBookmark(bookmark, b)"
+          >
+            <TrashIcon width="15" />
+          </button>
         </div>
-        <div class="right" v-else>
-          <span class="icon confirm" @click="confirmEdit(b)"
-            ><CheckIcon width="16"
-          /></span>
-          <span class="icon cancel" @click="stopEdit(b)"
-            ><CancelIcon width="16"
-          /></span>
+        <div v-else class="right">
+          <button
+            type="button"
+            class="icon-btn confirm"
+            aria-label="Save"
+            @click="confirmEdit(b)"
+          >
+            <CheckIcon width="16" />
+          </button>
+          <button
+            type="button"
+            class="icon-btn cancel"
+            aria-label="Cancel"
+            @click="stopEdit(b)"
+          >
+            <CancelIcon width="14" />
+          </button>
         </div>
       </div>
     </div>
@@ -83,7 +118,7 @@
       @bookmarkAdded="bookmarkAdded"
       @closeModal="closeAddBookmarkModal"
     />
-  </div>
+  </section>
 </template>
 
 <script>
@@ -95,12 +130,11 @@ import SpeechRecognitionHelper from '@/helpers/SpeechRecognitionHelper';
 import BookmarkController from '@/controller/bookmark-controller';
 
 import AddBookmarkModal from '@/components/bookmarks/AddBookmarkModal';
-import TimeInput from '@/components/shared/inputs/TimeInput';
 import PenIcon from '@/components/shared/svg/PenIcon';
 import CheckIcon from '@/components/shared/svg/CheckIcon';
 import CancelIcon from '@/components/shared/svg/CancelIcon';
 import AddBookmarkIcon from '@/components/shared/svg/AddBookmarkIcon.vue';
-import RemoveBookmarkIcon from '@/components/shared/svg/RemoveBookmarkIcon';
+import TrashIcon from '@/components/shared/svg/TrashIcon';
 import MicrophoneIcon from '@/components/shared/svg/MicrophoneIcon';
 
 export default {
@@ -108,12 +142,11 @@ export default {
   mixins: [ErrorMixin],
   components: {
     AddBookmarkModal,
-    TimeInput,
     PenIcon,
     CheckIcon,
     CancelIcon,
     AddBookmarkIcon,
-    RemoveBookmarkIcon,
+    TrashIcon,
     MicrophoneIcon,
   },
   props: {
@@ -175,7 +208,7 @@ export default {
 
     async deleteBookmark(bookmark, index) {
       if (this.editing) return;
-      if (!confirm('Es seguro que querés eliminar este marcador?')) {
+      if (!confirm('Delete this bookmark?')) {
         return;
       }
       try {
@@ -269,89 +302,147 @@ export default {
 
 <style lang="scss" scoped>
 .bookmark-navigation {
-  background: #222;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 
-.add-bookmark-btn-container {
+.top {
   display: flex;
-  justify-content: center;
-  margin: 1em 0;
-  .btn-primary {
-    display: flex;
-    align-items: center;
-    height: 60px;
-    width: 60px;
-    border-radius: 30%;
-  }
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
 }
 
 .heading {
-  cursor: default;
-  margin-bottom: 1rem;
-}
-
-.underline {
-  border-bottom: 1px solid var(--color-1);
-}
-
-.bookmarks-list {
-  .left {
-    margin-right: 1rem;
-    cursor: pointer;
-    &:hover {
-      color: var(--color-2);
-    }
-
-    .bookmark-content {
-      margin-top: 0.25rem;
-      font-size: 0.85rem;
-      opacity: 0.7;
-      white-space: pre-wrap;
-    }
-
-    .edit-bookmark-form {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-
-      .content-input-row {
-        position: relative;
-
-        textarea {
-          width: 100%;
-          font-family: inherit;
-          font-size: 0.9rem;
-          resize: vertical;
-          padding-right: 2.25rem;
-        }
-
-        .icon.mic {
-          position: absolute;
-          right: 0.4rem;
-          bottom: 0.4rem;
-          padding: 0.2rem;
-          &:hover {
-            color: var(--color-2);
-          }
-          &.listening {
-            color: var(--color-1);
-          }
-        }
-      }
-    }
+  font-size: var(--text-base);
+  font-weight: 600;
+  .count {
+    margin-left: var(--space-1);
+    font-weight: 500;
+    color: var(--text-muted);
   }
+}
 
-  .right {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    .icon {
-      padding: 0.75rem;
-      padding-right: 0;
-      cursor: pointer;
-      &:hover {
-        color: var(--color-2);
-      }
+.add-bookmark {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-3);
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  svg {
+    color: var(--brand);
+  }
+  &:hover {
+    background: var(--surface-2);
+  }
+}
+
+.no-bookmarks {
+  padding: var(--space-2) var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.bookmark-row {
+  display: flex;
+  align-items: flex-start;
+  border-top: 1px solid var(--border);
+}
+
+.left {
+  flex: 1;
+  display: flex;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 52px;
+  padding: 0.875rem 0 0.875rem var(--space-3);
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.time {
+  flex-shrink: 0;
+  min-width: 44px;
+  font-size: var(--text-sm);
+  line-height: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand);
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  display: block;
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+}
+
+.bookmark-content {
+  display: block;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+.right {
+  display: flex;
+  flex-shrink: 0;
+  padding: var(--space-1);
+  .delete:hover {
+    color: var(--danger);
+  }
+}
+
+@media (hover: hover) {
+  .bookmark-row:hover {
+    background: var(--surface-2);
+  }
+}
+
+.edit-bookmark-form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) 0 var(--space-3) var(--space-3);
+}
+
+.content-input-row {
+  position: relative;
+  textarea {
+    display: block;
+    resize: vertical;
+    padding-right: var(--tap);
+  }
+  .mic {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    &.listening {
+      color: var(--accent);
     }
   }
 }

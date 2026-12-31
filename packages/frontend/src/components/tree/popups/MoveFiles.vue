@@ -150,32 +150,39 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
+// Room for the folders dropdown
 .modal-content {
+  display: flex;
+  flex-direction: column;
   min-height: 380px;
-  padding: 1rem 0;
 }
 
 .files-list {
-  border-radius: 6px;
-  background-color: rgba(255, 255, 255, 0.06);
-  padding: 1rem;
-  margin-top: 1rem;
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  max-height: 30vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  background: var(--surface-1);
+  border-radius: var(--radius-md);
   h4 {
-    margin-bottom: 0.75rem;
-    font-weight: normal;
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 400;
+    color: var(--text-muted);
   }
-  .file-row {
-    margin-bottom: 0.5rem;
+  .file-row:not(:last-child) {
+    margin-bottom: var(--space-2);
   }
 }
 
-button {
-  margin-top: 1rem;
-  border-radius: 6px;
+.btn {
+  margin-top: auto;
 }
 
 .highlight {
-  color: var(--color-3);
+  font-weight: 600;
+  color: var(--text);
 }
 </style>

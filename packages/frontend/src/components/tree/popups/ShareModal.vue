@@ -156,54 +156,58 @@ export default {
 };
 </script>
 
-<style scoped lang="scss">
-.share-modal {
-  min-height: 200px;
-  padding: 1rem 0;
-}
-
+<style lang="scss" scoped>
 .resource-name-label {
-  margin-bottom: 1rem;
-  opacity: 0.8;
+  margin-bottom: var(--space-3);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
 .files-list {
-  border-radius: 6px;
-  background-color: rgba(255, 255, 255, 0.06);
-  padding: 1rem;
-  margin-bottom: 1.5rem;
-  .file-row {
-    margin-bottom: 0.5rem;
-    &:last-child {
-      margin-bottom: 0;
-    }
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  max-height: 30vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  background: var(--surface-1);
+  border-radius: var(--radius-md);
+  .file-row:not(:last-child) {
+    margin-bottom: var(--space-2);
   }
 }
 
 .share-form {
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
   input {
     flex: 1;
-    font-size: 1rem;
+    min-width: 0;
   }
   button {
-    border-radius: 6px;
+    width: auto;
+    min-height: var(--tap);
   }
 }
 
 .no-shares {
-  color: rgba(255, 255, 255, 0.4);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 
 .share-row {
-  padding: 0.4rem 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border);
 
   .remove {
-    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap);
+    height: var(--tap);
+    font-size: var(--text-lg);
+    color: var(--text-muted);
+    cursor: pointer;
     &:hover {
-      color: var(--color-2);
+      color: var(--danger);
     }
   }
 }

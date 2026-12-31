@@ -1,26 +1,40 @@
 :root {
-  --header-height: 66px;
-  --body-bg: #333;
-  --color-texto: #333;
-  --color-2: #e2604f;
-  --color-1: #d9a83e;
-  --color-1-dark: #a9822e;
-  --color-3: #45c4b0;
-  --color-4: #042c2a;
-  --color-progress-bar: var(--color-2);
-  --color-text: #f3f3f3;
-  --color-text-dark: #333;
-  --btn-secondary-bg: #333;
-  --btn-secondary-hover-bg: rgba(0, 0, 0, 0.2);
+  /* Surfaces: one dark tone, from the page up to what's on top of it */
+  --surface-0: #0e1413; /* page, inputs inside dialogs */
+  --surface-1: #161e1d; /* header, library, cards */
+  --surface-2: #212b2a; /* dialogs, menus, chips, inputs */
+  --surface-3: #2e3a39; /* hover, selected, tracks */
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.24);
+
+  --text: #f1f4f3;
+  --text-muted: #a9b5b3;
+
+  /* Color roles -- each one has a single job:
+     accent = actions and playback, brand = logo and bookmarks,
+     danger = deleting and errors. */
+  --accent: #45c4b0;
+  --accent-hover: #62d6c4;
+  --accent-soft: rgba(69, 196, 176, 0.14);
+  --on-accent: #042c2a;
+  --brand: #e0b04a;
+  --brand-dark: #b8903a;
+  --danger: #ff8a7c;
+  --danger-surface: #4a1d19;
 
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     Helvetica, Arial, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
 
   --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
 
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.55);
 
@@ -30,4 +44,16 @@
   --space-4: 1.5rem;
   --space-5: 2rem;
   --space-6: 3rem;
+
+  /* Smallest comfortable touch target */
+  --tap: 44px;
+  --header-height: 56px;
+  /* Phones only: see SidebarAndMain.vue */
+  --bottom-nav-height: calc(60px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 700px) {
+  :root {
+    --bottom-nav-height: 0px;
+  }
 }
