@@ -1,5 +1,7 @@
 html {
   color-scheme: dark;
+  /* No going back or forward by swiping sideways, where it's the browser's */
+  overscroll-behavior-x: none;
 }
 
 body {

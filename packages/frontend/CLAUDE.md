@@ -73,6 +73,9 @@ The app is used mostly on phones. Styles start from the phone and
   by side. Each area scrolls on its own, the page never does. Don't put a
   `z-index` or `transform` on the areas: dialogs are rendered inside of them
   and would end up under the header.
+- **The edges of the screen belong to Android**: a swipe starting there goes
+  back, and pages can't prevent it. Anything dragged sideways has to stay
+  about 40px away from them, like the player's progress bar.
 - **`shared/menu/ActionMenu.vue`** is the "more actions" menu.
 - All the texts of the interface are in English.
 

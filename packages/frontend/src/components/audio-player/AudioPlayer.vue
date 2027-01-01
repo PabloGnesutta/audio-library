@@ -1026,6 +1026,15 @@ export default {
   height: var(--tap);
 }
 
+// Swipes that start at the edges of the screen are Android's gesture to go
+// back (30px on each side by default), and pages can't turn it off. With the
+// page's own margin this leaves the ends of the bar 40px away.
+@media (max-width: 699.98px) {
+  .progress {
+    margin: 0 var(--space-4);
+  }
+}
+
 .progress-track,
 .bookmarks {
   position: absolute;
@@ -1079,6 +1088,12 @@ export default {
   touch-action: pan-y;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  // The dot sticks out at both ends, and can be grabbed from there too
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 -12px;
+  }
 }
 
 .seek-preview {

@@ -47,8 +47,11 @@ export default {
 .app-shell {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  height: 100dvh;
+  // Pinned to the screen instead of having a height in vh or dvh: on phones
+  // that can come out taller than what's visible, with the address bar there,
+  // and leave the navigation below the fold. This way the page never scrolls.
+  position: fixed;
+  inset: 0;
 }
 
 .app-view {
