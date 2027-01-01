@@ -28,10 +28,14 @@
           ><CheckIcon width="12"
         /></span>
         <span v-if="file.duration">{{ toHHMMSS(file.duration) }}</span>
+        <span v-if="progress" class="time-left">{{ timeLeft }}</span>
         <span v-if="isLastSeen && !active">Last played</span>
         <span v-for="tag in file.tags" :key="tag" class="tag-chip">{{
           tag
         }}</span>
+      </span>
+      <span v-if="progress" class="listened" aria-hidden="true">
+        <span :style="{ width: progress * 100 + '%' }"></span>
       </span>
     </div>
   </div>
@@ -47,6 +51,19 @@ export default {
   props: ["file", "status", "active", "isLastSeen", "selected"],
 
   computed: {
+    // From 0 to 1. Nothing to show when it wasn't started, or it's completed
+    progress() {
+      const { completed, duration, metaData } = this.file;
+      if (completed || !duration || !metaData?.currentTime) return 0;
+      return Math.min(1, metaData.currentTime / duration);
+    },
+
+    timeLeft() {
+      return Helpers.timeLeft(
+        this.file.duration * (1 - this.progress)
+      );
+    },
+
     busy() {
       return this.status === "deleting" || this.status === "moving";
     },
@@ -59,7 +76,8 @@ export default {
 
   methods: {
     openFile() {
-      if (!this.active && this.status !== "deleting") {
+      // The active one too: on phones it goes back to the player
+      if (this.status !== "deleting") {
         this.$emit("openFile");
       }
     },
@@ -150,8 +168,18 @@ input[type="checkbox"] {
   }
 }
 
-.active .file-main {
-  cursor: default;
+.listened {
+  display: block;
+  height: 3px;
+  margin-top: 6px;
+  background: var(--surface-3);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
 }
 
 // Two lines: what tells two files apart is often at the end of the name

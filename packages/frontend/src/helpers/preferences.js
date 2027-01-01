@@ -15,7 +15,7 @@ export function setAutoplayEnabled(enabled) {
 }
 
 export function getPlayOnSelectEnabled() {
-  return localStorage.getItem(PLAY_ON_SELECT_KEY) === 'true';
+  return localStorage.getItem(PLAY_ON_SELECT_KEY) !== 'false';
 }
 
 export function setPlayOnSelectEnabled(enabled) {

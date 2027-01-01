@@ -2,9 +2,12 @@ import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { shallowMount } from '@vue/test-utils';
 import store from '../../../src/store';
 import TreeNavigation from '../../../src/components/tree/TreeNavigation.vue';
+import FileController from '../../../src/controller/file-controller';
 import FileRow from '../../../src/components/tree/FileRow.vue';
 
-vi.mock('../../../src/controller/file-controller', () => ({ default: {} }));
+vi.mock('../../../src/controller/file-controller', () => ({
+  default: { updateMultipleFiles: vi.fn() },
+}));
 
 const files = [
   { _id: 'ten', name: 'Track 10', duration: 5, folderId: 0 },
@@ -79,4 +82,27 @@ describe('TreeNavigation tag filter', () => {
 
     expect(wrapper.vm.activeTagFilters).toEqual(['y']);
   });
+});
+
+test('the completed button unmarks when everything selected is completed', async () => {
+  const folders = [{ id: 0, name: 'Desktop' }];
+  FileController.updateMultipleFiles.mockResolvedValue({ data: { folders, files } });
+  const wrapper = mountTree();
+  const click = async (label) => {
+    await wrapper.find(`[aria-label="${label}"]`).trigger('click');
+    return FileController.updateMultipleFiles.mock.lastCall;
+  };
+
+  wrapper.vm.selectedFiles = [{ _id: 'a', completed: true }, { _id: 'b', completed: false }];
+  await wrapper.vm.$nextTick();
+  expect(await click('Mark as completed')).toEqual([['a', 'b'], 'completed', true]);
+
+  wrapper.vm.selectedFiles = [{ _id: 'a', completed: true }];
+  await wrapper.vm.$nextTick();
+  expect(await click('Mark as not completed')).toEqual([['a'], 'completed', false]);
+});
+
+test('an open folder without files says so', () => {
+  store.commit('tree/refreshTree', { folders: [{ id: 0, name: 'Desktop' }], files: [] });
+  expect(mountTree().find('.folder-note').text()).toBe('No files in this folder yet');
 });

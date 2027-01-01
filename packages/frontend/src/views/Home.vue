@@ -11,6 +11,13 @@
           @initialized="libraryInitialized = true"
         />
       </template>
+      <template v-if="currentFile" v-slot:mini-player>
+        <MiniPlayer
+          :file-name="currentFile.name"
+          @open="$refs.sidebarAndMain.closeSidebar()"
+          @toggle="$refs.audioPlayer.togglePlayPause()"
+        />
+      </template>
       <template v-slot:main>
         <section v-if="recentFiles.length" class="recently-played">
           <h2 class="recently-played-title">Continue listening</h2>
@@ -40,8 +47,14 @@
             :audio-url="audioUrl"
             :file-type="currentFile.type"
             :file-name="currentFile.name"
-            :start-at="currentFile.metaData.currentTime"
+            :folder-name="currentFolderName"
+            :duration="currentFile.duration || 0"
+            :start-at="currentFile.metaData.currentTime || 0"
+            :completed="!!currentFile.completed"
             :bookmarks="bookmarks"
+            :has-previous="currentPlace.index > 0"
+            :has-next="currentPlace.index < currentPlace.last"
+            :refresh-url="refreshUrl"
             @updateCurrentTime="updateCurrentTime"
             @fileCompleted="onFileCompleted"
             @verAnterior="selectPrevious"
@@ -63,9 +76,10 @@
         </section>
 
         <BookmarkNavigation
-          v-if="bookmarks"
+          v-if="currentFile"
           class="bookmarks-section"
           :bookmarks="bookmarks"
+          :loading="bookmarksLoading"
           :current-file="currentFile"
           @bookmarkAdded="onBookmarkAdded"
           @bookmarkDeleted="onBookmarkDeleted"
@@ -87,6 +101,7 @@ import TreeHelper from '@/helpers/TreeHelper';
 import SidebarAndMain from '@/layouts/SidebarAndMain';
 import TreeNavigation from '@/components/tree/TreeNavigation.vue';
 import AudioPlayer from '@/components/audio-player/AudioPlayer.vue';
+import MiniPlayer from '@/components/audio-player/MiniPlayer.vue';
 import BookmarkNavigation from '@/components/bookmarks/BookmarkNavigation';
 import FileUpload from '@/components/shared/inputs/FileUpload';
 import CheckIcon from '@/components/shared/svg/CheckIcon';
@@ -100,6 +115,7 @@ export default {
     SidebarAndMain,
     TreeNavigation,
     AudioPlayer,
+    MiniPlayer,
     BookmarkNavigation,
     FileUpload,
     CheckIcon,
@@ -115,10 +131,10 @@ export default {
       currentTreeIndex: null,
       currentFileIndex: null,
       filesAudioUrlCache: {},
-      fileBookmarksCache: [],
-      bookmarks: null,
+      fileBookmarksCache: {},
+      bookmarks: [],
+      bookmarksLoading: false,
       audioUrl: '',
-      autoplayNextFile: false,
       currentFileIsShared: false,
       loadedFile: null,
       loadedFileIsShared: false,
@@ -152,6 +168,20 @@ export default {
       );
       return item ? item.folder.name : '';
     },
+
+    // Shared files aren't in the tree, so they have no previous or next.
+    currentPlace() {
+      const files =
+        (!this.currentFileIsShared &&
+          this.arbol.find((item) =>
+            item.files.some((file) => file._id === this.currentFile?._id)
+          )?.files) ||
+        [];
+      return {
+        index: files.findIndex((file) => file._id === this.currentFile._id),
+        last: files.length ? files.length - 1 : -1,
+      };
+    },
   },
 
   methods: {
@@ -159,119 +189,133 @@ export default {
       updateFileCurrentTimeInTree: 'tree/updateFileCurrentTimeInTree',
     }),
 
+    // The bookmark's own file: another one may have been opened meanwhile
     onBookmarkAdded(bookmark) {
-      this.fileBookmarksCache[this.currentFile._id].push(bookmark);
-      this.sortAndSetBookmarks();
+      const fileId = bookmark.file || this.currentFile._id;
+      this.fileBookmarksCache[fileId]?.push(bookmark);
+      this.fileBookmarksCache[fileId]?.sort((a, b) => a.time - b.time);
     },
 
     onBookmarkDeleted(index) {
-      this.fileBookmarksCache[this.currentFile._id].splice(index, 1);
-      this.sortAndSetBookmarks();
+      this.bookmarks.splice(index, 1);
     },
 
     onBookmarkUpdated({ index, data }) {
-      this.fileBookmarksCache[this.currentFile._id][index] = data.bookmark;
-      this.bookmarks = this.fileBookmarksCache[this.currentFile._id];
-      this.$refs.audioPlayer.refreshBookmarks();
-    },
-
-    sortAndSetBookmarks() {
-      this.fileBookmarksCache[this.currentFile._id].sort(function (a, b) {
-        if (a.time < b.time) return -1;
-        if (a.time > b.time) return 1;
-        return 0;
-      });
-      this.bookmarks = this.fileBookmarksCache[this.currentFile._id];
-      this.$refs.audioPlayer.refreshBookmarks();
+      this.bookmarks[index] = data.bookmark;
     },
 
     // Saves the position of the file whose audio is loaded, which isn't
     // currentFile while a newly selected file's url is still being fetched.
     // `silent`: periodic saves, a failed one is made up for by the next.
-    async updateCurrentTime({ currentTime, refreshCache, silent }) {
-      if (currentTime > 0 && this.loadedFile && !this.loadedFileIsShared) {
-        const { _id } = this.loadedFile;
-        try {
-          await FileController.updateMetadata(_id, 'currentTime', currentTime);
-          const { treeIndex, fileIndex } = TreeHelper.indexesByFileId(_id);
-          if (fileIndex !== -1) {
-            this.updateFileCurrentTimeInTree({ currentTime, treeIndex, fileIndex });
-          }
-        } catch (_err) {
-          if (!silent) this.toastError(_err);
+    async updateCurrentTime({ currentTime, silent }) {
+      if (!this.loadedFile || this.loadedFileIsShared) return;
+      const { _id } = this.loadedFile;
+      try {
+        await FileController.updateMetadata(_id, 'currentTime', currentTime);
+        const { treeIndex, fileIndex } = TreeHelper.indexesByFileId(_id);
+        if (fileIndex !== -1) {
+          this.updateFileCurrentTimeInTree({ currentTime, treeIndex, fileIndex });
         }
-      }
-      if (refreshCache) {
-        delete this.filesAudioUrlCache[this.currentFile._id];
-        this.getFileUrl(this.currentFile);
+      } catch (_err) {
+        if (!silent) this.toastError(_err);
       }
     },
 
     async onFileCompleted() {
+      const file = this.currentFile;
       if (this.currentFileIsShared) return;
       try {
-        await FileController.updateFile(this.currentFile._id, 'completed', true);
-        this.currentFile.completed = true;
+        await FileController.updateFile(file._id, 'completed', true);
+        file.completed = true;
       } catch (_err) {
         this.toastError(_err);
       }
     },
 
-    // todo: check race condition with file ulr and bookmarks
-    async getFileBookmakrs(file) {
-      const bookmarksCache = this.fileBookmarksCache[file._id];
-      if (bookmarksCache) {
-        this.bookmarks = bookmarksCache;
-        return;
-      }
+    isCurrentFile(file) {
+      return this.currentFile?._id === file._id;
+    },
+
+    async getFileBookmarks(file) {
+      const cached = this.fileBookmarksCache[file._id];
+      // Not the previous file's ones while these are loading
+      this.bookmarks = cached || [];
+      this.bookmarksLoading = !cached;
+      if (cached) return;
       try {
         const { data } = await BookmarkController.getForFile(file._id);
-        const { bookmarks } = data;
-        this.bookmarks = bookmarks;
-        this.fileBookmarksCache[file._id] = bookmarks;
+        this.fileBookmarksCache[file._id] = data.bookmarks;
+        // Another file may have been opened meanwhile
+        if (this.isCurrentFile(file)) {
+          this.bookmarks = this.fileBookmarksCache[file._id];
+        }
       } catch (_err) {
         this.toastError(_err);
+      } finally {
+        if (this.isCurrentFile(file)) this.bookmarksLoading = false;
       }
     },
 
-    async getFileUrl(file, autoplay = false) {
+    async fetchUrl(file) {
+      const { data } = await FileController.getUrl(file._id, file.folderId);
+      this.filesAudioUrlCache[file._id] = data.url;
+      return data.url;
+    },
+
+    async openFile(file, play) {
       const isShared = this.currentFileIsShared;
-      const audioUrlCache = this.filesAudioUrlCache[file._id];
-      if (audioUrlCache) {
-        this.audioUrl = audioUrlCache;
-        this.$nextTick(() => {
-          this.loadedFile = file;
-          this.loadedFileIsShared = isShared;
-          this.$refs.audioPlayer.init(autoplay);
-        });
+      this.getFileBookmarks(file);
+      // The player needs the new file's props, or to be there at all
+      await this.$nextTick();
+      if (!this.isCurrentFile(file)) return;
+      this.$refs.audioPlayer.prepare(play);
+
+      let url;
+      try {
+        url = this.filesAudioUrlCache[file._id] || (await this.fetchUrl(file));
+      } catch (_err) {
+        if (!this.isCurrentFile(file)) return;
+        this.toastError(_err);
+        this.$refs.audioPlayer.onLoadFailed();
         return;
       }
-      try {
-        const { data } = await FileController.getUrl(file._id, file.folderId);
-        const { url } = data;
-        this.audioUrl = url;
-        this.filesAudioUrlCache[file._id] = url;
-        this.$nextTick(() => {
-          this.loadedFile = file;
-          this.loadedFileIsShared = isShared;
-          this.$refs.audioPlayer.init(autoplay);
-        });
-      } catch (_err) {
-        this.toastError(_err);
+      if (!this.isCurrentFile(file)) return;
+      this.setLoadedFile(file, isShared, url);
+      await this.$nextTick();
+      if (this.isCurrentFile(file)) this.$refs.audioPlayer.init();
+    },
+
+    setLoadedFile(file, isShared, url) {
+      this.loadedFile = file;
+      this.loadedFileIsShared = isShared;
+      this.audioUrl = url;
+    },
+
+    // For the player, when the url it has doesn't work anymore
+    async refreshUrl() {
+      const file = this.currentFile;
+      const isShared = this.currentFileIsShared;
+      const url = await this.fetchUrl(file);
+      if (this.isCurrentFile(file)) this.setLoadedFile(file, isShared, url);
+      return url;
+    },
+
+    // `play`: whether it starts playing. Without it the file was chosen by
+    // the user, and their preference decides.
+    // `restored`: the last file seen, when the app opens. It never plays.
+    onFileSelected({ treeIndex, fileIndex, seekTime, play, restored }) {
+      const file = this.arbol[treeIndex].files[fileIndex];
+      const chosen = play === undefined && !restored;
+
+      if (!this.currentFileIsShared && this.isCurrentFile(file)) {
+        return this.reopenCurrentFile(seekTime);
       }
-    },
 
-    getFileUrlAndBookmarks(file, autoplay = false) {
-      this.getFileUrl(file, autoplay);
-      this.getFileBookmakrs(file);
-    },
-
-    onFileSelected({ treeIndex, fileIndex, seekTime }) {
-      this.currentFile = this.arbol[treeIndex].files[fileIndex];
+      this.currentFile = file;
       this.currentTreeIndex = treeIndex;
       this.currentFileIndex = fileIndex;
       this.currentFileIsShared = false;
-      this.arbol[treeIndex].folder.lastFileSeen = this.currentFile._id;
+      this.arbol[treeIndex].folder.lastFileSeen = file._id;
 
       if (typeof seekTime === 'number') {
         this.updateFileCurrentTimeInTree({
@@ -281,27 +325,37 @@ export default {
         });
       }
 
-      const playOnSelect = getPlayOnSelectEnabled();
-      const autoplay = this.autoplayNextFile || playOnSelect;
-      this.autoplayNextFile = false;
-      if (playOnSelect) this.$refs.sidebarAndMain.closeSidebar();
+      if (chosen) {
+        play = getPlayOnSelectEnabled();
+        if (play) this.$refs.sidebarAndMain.closeSidebar();
+      }
+      this.openFile(this.currentFile, !!play);
+    },
 
-      this.getFileUrlAndBookmarks(this.currentFile, autoplay);
+    // It's already there: just show it, in the given position if any
+    reopenCurrentFile(seekTime) {
+      const { audioPlayer, sidebarAndMain } = this.$refs;
+      if (typeof seekTime === 'number') audioPlayer.setCurrentTimeOnEvent(seekTime);
+      if (audioPlayer.loadFailed) audioPlayer.retry(getPlayOnSelectEnabled());
+      sidebarAndMain.closeSidebar();
     },
 
     onSharedFileSelected(file) {
+      if (this.currentFileIsShared && this.isCurrentFile(file)) {
+        return this.reopenCurrentFile();
+      }
       // folderId is only meaningful within the owner's own folder ids -- null
       // it out so the backend's markLastFileSeen bookkeeping (keyed off the
       // *viewer's* folders) doesn't accidentally match one of their own.
-      this.currentFile = { ...file, folderId: null };
+      this.currentFile = { metaData: {}, ...file, folderId: null };
       this.currentTreeIndex = null;
       this.currentFileIndex = null;
       this.currentFileIsShared = true;
 
-      const playOnSelect = getPlayOnSelectEnabled();
-      if (playOnSelect) this.$refs.sidebarAndMain.closeSidebar();
+      const play = getPlayOnSelectEnabled();
+      if (play) this.$refs.sidebarAndMain.closeSidebar();
 
-      this.getFileUrlAndBookmarks(this.currentFile, playOnSelect);
+      this.openFile(this.currentFile, play);
     },
 
     // The playing file's position changes when its folder is re-sorted or
@@ -316,34 +370,25 @@ export default {
       this.currentFileIndex = fileIndex;
     },
 
-    // Shared files aren't in the tree, so they have no previous or next.
-    selectPrevious() {
-      if (this.currentFileIsShared) return;
-      this.syncCurrentIndexes();
-      const index = this.currentFileIndex - 1;
-      if (index >= 0) {
-        this.$refs.treeNavigation.openFileWithIndexes(
-          this.currentTreeIndex,
-          index
-        );
-      } else {
-        console.log('first file on folder');
-      }
+    selectPrevious(play = false) {
+      this.openSibling(-1, play);
     },
 
-    selectNext(auto = false) {
+    selectNext(play = false) {
+      this.openSibling(1, play);
+    },
+
+    openSibling(offset, play) {
+      // Shared files aren't in the tree
       if (this.currentFileIsShared) return;
       this.syncCurrentIndexes();
-      const index = this.currentFileIndex + 1;
-      if (index < this.arbol[this.currentTreeIndex].files.length) {
-        this.autoplayNextFile = auto;
-        this.$refs.treeNavigation.openFileWithIndexes(
-          this.currentTreeIndex,
-          index
-        );
-      } else {
-        console.log('last file on folder');
-      }
+      const index = this.currentFileIndex + offset;
+      if (!this.arbol[this.currentTreeIndex]?.files[index]) return;
+      this.$refs.treeNavigation.openFileWithIndexes(
+        this.currentTreeIndex,
+        index,
+        { play }
+      );
     },
 
     openRecentFile({ treeIndex, fileIndex }) {

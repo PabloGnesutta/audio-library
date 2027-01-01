@@ -12,6 +12,17 @@ vi.mock('../../src/controller/bookmark-controller', () => ({
   default: { getForFile: vi.fn(() => Promise.resolve({ data: { bookmarks: [] } })) },
 }));
 
+const player = {
+  init: vi.fn(),
+  prepare: vi.fn(),
+  retry: vi.fn(),
+  setCurrentTimeOnEvent: vi.fn(),
+  onLoadFailed() {
+    this.loadFailed = true;
+  },
+};
+const closeSidebar = vi.fn();
+
 const makeFile = (_id, name, duration) => ({
   _id,
   name,
@@ -33,17 +44,24 @@ function mountHome() {
       plugins: [store],
       directives: { 'drop-files': {} },
       stubs: {
-        SidebarAndMain: { template: '<div><slot name="sidebar" /><slot name="main" /></div>' },
+        SidebarAndMain: {
+          template: '<div><slot name="sidebar" /><slot name="main" /></div>',
+          methods: { openSidebar() {}, closeSidebar },
+        },
         TreeNavigation: {
           template: '<div />',
           emits: ['fileSelected'],
           methods: {
-            openFileWithIndexes(treeIndex, fileIndex) {
-              this.$emit('fileSelected', { treeIndex, fileIndex });
+            openFileWithIndexes(treeIndex, fileIndex, options) {
+              this.$emit('fileSelected', { treeIndex, fileIndex, ...options });
             },
           },
         },
-        AudioPlayer: { template: '<div />', methods: { init() {} } },
+        AudioPlayer: {
+          template: '<div />',
+          data: () => ({ loadFailed: false }),
+          methods: player,
+        },
       },
     },
   });
@@ -111,6 +129,63 @@ describe('Home previous/next', () => {
       select(vm);
       expect(vm.currentFile._id).toBe('s');
     });
+  });
+});
+
+describe('Home opening files', () => {
+  const open = async (vm, event) => {
+    vm.onFileSelected({ treeIndex: 0, ...event });
+    await flushPromises();
+  };
+
+  test('a chosen file plays and shows the player, unless turned off', async () => {
+    const { vm } = mountHome();
+    await open(vm, { fileIndex: 0 });
+    expect(player.prepare).toHaveBeenLastCalledWith(true);
+    expect(closeSidebar).toHaveBeenCalledTimes(1);
+
+    localStorage.setItem('playOnSelectEnabled', 'false');
+    await open(vm, { fileIndex: 1 });
+    expect(player.prepare).toHaveBeenLastCalledWith(false);
+    expect(closeSidebar).toHaveBeenCalledTimes(1);
+  });
+
+  test('the last file seen never plays by itself when the app opens', async () => {
+    const { vm } = mountHome();
+    await open(vm, { fileIndex: 0, restored: true });
+    expect(player.prepare).toHaveBeenLastCalledWith(false);
+    expect(closeSidebar).not.toHaveBeenCalled();
+  });
+
+  test('choosing the current file again shows it without reloading', async () => {
+    const { vm } = mountHome();
+    await open(vm, { fileIndex: 0, restored: true });
+    await open(vm, { fileIndex: 0, seekTime: 7 });
+    expect(player.prepare).toHaveBeenCalledTimes(1);
+    expect(player.setCurrentTimeOnEvent).toHaveBeenCalledWith(7);
+    expect(closeSidebar).toHaveBeenCalledTimes(1);
+  });
+
+  test('choosing it again retries when it failed to load', async () => {
+    vi.spyOn(eventBus, '$emit').mockImplementation(() => {});
+    FileController.getUrl.mockRejectedValue(new Error('offline'));
+    const { vm } = mountHome();
+    await open(vm, { fileIndex: 0 });
+    await open(vm, { fileIndex: 0 });
+    expect(player.retry).toHaveBeenCalledTimes(1);
+  });
+
+  test('a late url of a previous choice is ignored', async () => {
+    const { vm } = mountHome();
+    let resolveFirst;
+    FileController.getUrl.mockReturnValueOnce(new Promise((r) => (resolveFirst = r)));
+    await open(vm, { fileIndex: 0 });
+    await open(vm, { fileIndex: 1 });
+    resolveFirst({ data: { url: 'blob:first' } });
+    await flushPromises();
+    expect(vm.audioUrl).toBe('blob:audio');
+    expect(vm.loadedFile._id).toBe('b');
+    expect(player.init).toHaveBeenCalledTimes(1);
   });
 });
 

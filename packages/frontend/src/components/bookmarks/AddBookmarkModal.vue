@@ -13,7 +13,7 @@
         </div>
         <div>
           <span class="base-label">Time</span>
-          <div class="time select-none">{{ toHHMMSS(currentTime) }}</div>
+          <div class="time select-none">{{ toHHMMSS(time) }}</div>
         </div>
       </div>
       <label class="base-label" for="new-bookmark-notes">Notes</label>
@@ -39,8 +39,12 @@
         <button type="button" class="btn btn-secondary" @click="closeModal">
           Cancel
         </button>
-        <button class="btn btn-primary" @click.prevent="addBookmark">
-          Save
+        <button
+          class="btn btn-primary"
+          :disabled="saving"
+          @click.prevent="addBookmark"
+        >
+          {{ saving ? 'Saving...' : 'Save' }}
         </button>
       </div>
     </form>
@@ -68,6 +72,11 @@ export default {
 
   data() {
     return {
+      // As they were when it was opened: the audio goes on playing while the
+      // note is written
+      time: this.currentTime,
+      fileId: this.currentFile._id,
+      saving: false,
       label: 'New Bookmark!',
       content: '',
       listening: false,
@@ -93,19 +102,23 @@ export default {
       if (!this.label) {
         return alert('Label is required');
       }
+      if (this.saving) return;
+      this.saving = true;
       try {
         const { data } = await BookmarkController.create({
-          time: this.currentTime,
+          time: this.time,
           label: this.label,
           content: this.content,
-          file: this.currentFile._id,
+          file: this.fileId,
         });
-        this.$emit('bookmarkAdded', data);
+        this.$emit('bookmarkAdded', { ...data, file: this.fileId });
+        this.closeModal();
       } catch (_err) {
+        // Still open, to try again without writing it all over
         this.toastError(_err);
+      } finally {
+        this.saving = false;
       }
-
-      this.closeModal();
     },
 
     toggleListening() {

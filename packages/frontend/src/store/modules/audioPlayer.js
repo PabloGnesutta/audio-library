@@ -5,11 +5,16 @@ export default {
   state: {
     totalDuration: 0,
     flooredCurrentTime: 0,
+    playing: false,
+    // Loading, buffering or reconnecting
+    waiting: false,
   },
 
   getters: {
     totalDuration: state => state.totalDuration,
     flooredCurrentTime: state => state.flooredCurrentTime,
+    playing: state => state.playing,
+    waiting: state => state.waiting,
   },
 
   mutations: {
@@ -18,7 +23,11 @@ export default {
     },
     setFlooredCurrentTime: (state, payload) => {
       state.flooredCurrentTime = payload;
-    }
+    },
+    setPlayerState: (state, { playing, waiting }) => {
+      state.playing = playing;
+      state.waiting = waiting;
+    },
   },
 
   actions: {

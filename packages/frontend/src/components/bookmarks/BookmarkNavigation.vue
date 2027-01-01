@@ -8,6 +8,7 @@
       <button
         type="button"
         class="add-bookmark"
+        :disabled="loading"
         @click.prevent="openAddBookmarkModal"
       >
         <AddBookmarkIcon width="16" />
@@ -15,7 +16,8 @@
       </button>
     </div>
 
-    <p v-if="bookmarks.length === 0" class="no-bookmarks">
+    <p v-if="loading" class="no-bookmarks">Loading...</p>
+    <p v-else-if="bookmarks.length === 0" class="no-bookmarks">
       No bookmarks yet. Add one to save this moment, with a note if you like.
     </p>
 
@@ -94,6 +96,7 @@
             type="button"
             class="icon-btn confirm"
             aria-label="Save"
+            :disabled="saving"
             @click="confirmEdit(b)"
           >
             <CheckIcon width="16" />
@@ -150,12 +153,14 @@ export default {
     MicrophoneIcon,
   },
   props: {
-    bookmarks: { type: Array, default: null },
+    bookmarks: { type: Array, default: () => [] },
+    loading: { type: Boolean, default: false },
     currentFile: { type: Object, default: null },
   },
   data() {
     return {
       editing: false,
+      saving: false,
       editableLabel: '',
       editableContent: '',
       bookmakrsBeignEdited: [],
@@ -170,14 +175,16 @@ export default {
       currentTime: 'audioPlayer/flooredCurrentTime',
     }),
   },
-  mounted() {
-    this.bookmakrsBeignEdited = this.bookmarks.map((b) => {
-      return false;
-    });
+  watch: {
+    // The rows are known by their index, which belongs to the previous file
+    'currentFile._id'() {
+      if (this.editing) this.stopEdit(this.bookmakrsBeignEdited.indexOf(true));
+    },
   },
 
   beforeUnmount() {
     this.recognitionHandle?.stop();
+    this.setAvoidKeyListeners(false);
   },
 
   methods: {
@@ -236,18 +243,24 @@ export default {
     },
 
     async confirmEdit(index) {
-      console.log('complete edit', this.bookmarks[index], this.editableLabel);
+      if (this.saving) return;
+      const { _id } = this.bookmarks[index];
+      this.saving = true;
       try {
         const { data } = await BookmarkController.updateBookmark(
-          this.bookmarks[index]._id,
+          _id,
           { label: this.editableLabel, content: this.editableContent }
         );
+        // Otherwise another file was opened while it was being saved
+        if (this.bookmarks[index]?._id !== _id) return;
         this.$emit('bookmarkUpdated', { index, data });
+        this.stopEdit(index);
       } catch (_err) {
+        // Still open, to try again without writing it all over
         this.toastError(_err);
+      } finally {
+        this.saving = false;
       }
-
-      this.stopEdit(index);
     },
 
     stopEdit(index) {
@@ -287,12 +300,14 @@ export default {
     },
 
     onMouseenter(bookmark) {
-      document.querySelector('.bm_' + bookmark._id).classList.add('highlight');
+      document
+        .querySelector('.bm_' + bookmark._id)
+        ?.classList.add('highlight');
     },
     onMouseleave(bookmark) {
       document
         .querySelector('.bm_' + bookmark._id)
-        .classList.remove('highlight');
+        ?.classList.remove('highlight');
     },
 
     toHHMMSS: Helpers.toHHMMSS,

@@ -185,7 +185,24 @@ export default {
     }
   },
 
+  watch: {
+    uploading(uploading) {
+      const action = uploading ? 'addEventListener' : 'removeEventListener';
+      window[action]('beforeunload', this.warnBeforeLeaving);
+    },
+  },
+
+  beforeUnmount() {
+    window.removeEventListener('beforeunload', this.warnBeforeLeaving);
+  },
+
   methods: {
+    // The browser asks for confirmation, with its own text
+    warnBeforeLeaving(event) {
+      event.preventDefault();
+      event.returnValue = true;
+    },
+
     ...mapMutations({
       addFileToTree: 'tree/addFileToTree',
       setFilesToUpload: 'fileUpload/setFilesToUpload',
@@ -440,7 +457,9 @@ export default {
 
 .minimized .content {
   right: var(--space-2);
-  bottom: calc(var(--bottom-nav-height) + var(--space-2));
+  bottom: calc(
+    var(--bottom-nav-height) + var(--mini-player-height) + var(--space-2)
+  );
   width: 220px;
   height: 48px;
   padding: 0;

@@ -5,76 +5,109 @@
       <div class="progress-track">
         <div
           class="progress-bar-buffered"
-          :style="{ width: progressBarBufferedPercentage + '%' }"
+          :style="{ width: bufferedPercentage + '%' }"
         ></div>
         <div
           class="progress-bar-fill"
-          :style="{ width: progressBarFillPercentage + '%' }"
+          :style="{ width: progressPercentage + '%' }"
         ></div>
       </div>
 
       <!-- Bookmarks -->
-      <div v-if="!refreshingBookmarks" class="bookmarks">
+      <div v-if="totalDuration" class="bookmarks">
         <div
           v-for="bookmark in bookmarks"
           :key="bookmark._id"
-          :ref="'bm_' + bookmark._id"
           class="bookmark"
           :class="'bm_' + bookmark._id"
-          @click="irAMarcador(bookmark)"
+          :style="{ left: percentageOf(bookmark.time) + '%' }"
         ></div>
       </div>
 
       <!-- Dot -->
       <div
         class="progress-bar-dot"
-        :style="{ left: progressBarFillPercentage + '%' }"
+        :class="{ dragging: dragTime !== null }"
+        :style="{ left: progressPercentage + '%' }"
       ></div>
 
-      <!-- Vertical Mark -->
-      <div class="progress-bar-vertical-mark hidden">
-        <div class="progress-bar-vertical-mark-info">
-          {{ timeAtHoverPoint }}
-        </div>
+      <!-- The time under the finger or the mouse -->
+      <div
+        v-if="previewTime !== null"
+        class="seek-preview"
+        :style="{ '--at': percentageOf(previewTime) + '%' }"
+      >
+        {{ toHHMMSS(previewTime) }}
       </div>
 
       <!-- Mouse Interface -->
       <div
+        ref="progressBar"
         class="progress-bar-clickable"
+        role="slider"
         tabindex="0"
         aria-label="Position (left and right arrows to seek)"
-        @mousedown="onProgressBarMousedown"
-        @mousemove="onProgressBarMousemove"
-        @mouseleave="onProgressBarMouseleave"
-        @mouseover="onProgressBarMouseover"
+        aria-valuemin="0"
+        :aria-valuemax="Math.floor(totalDuration)"
+        :aria-valuenow="Math.floor(displayTime)"
+        :aria-valuetext="toHHMMSS(displayTime)"
+        @pointerdown="onDragStart"
+        @pointermove="onHover"
+        @pointerleave="hoverTime = null"
       ></div>
     </div>
 
     <!-- Time Display -->
     <div class="time-row select-none">
       <span class="time pointer" @click="toggleCountType">
-        <span v-if="countType === 'COUNTUP'">{{ timeElapsed }}</span>
-        <span v-else>-{{ timeRemaining }}</span>
+        <span v-if="countType === 'COUNTUP'">{{ toHHMMSS(displayTime) }}</span>
+        <span v-else
+          >-{{ toHHMMSS(Math.max(0, totalDuration - displayTime)) }}</span
+        >
       </span>
+
+      <button
+        v-if="loadFailed"
+        type="button"
+        class="time-action retry"
+        @click="retry(true)"
+      >
+        Can't load it. Try again
+      </button>
+      <span v-else-if="reconnecting" class="player-state" role="status"
+        >Reconnecting...</span
+      >
+      <button
+        v-else-if="undoTime !== null"
+        type="button"
+        class="time-action undo-seek"
+        @click="undoSeek"
+      >
+        Back to {{ toHHMMSS(undoTime) }}
+      </button>
       <!-- Goes away by itself with the first click anywhere -->
       <button
-        v-if="pageFirstInteraction && status === 'PAUSED' && startAt > 0"
+        v-else-if="pageFirstInteraction && status === 'PAUSED' && startAt > 0"
         type="button"
-        class="resume"
-        @click="resumePlayback(true)"
+        class="time-action resume"
+        @click="play"
       >
         Resume at {{ toHHMMSS(startAt) }}
       </button>
-      <span class="time total">{{ totalDurationDisplay }}</span>
+      <span v-else-if="waiting" class="player-state" role="status">{{
+        loadedData ? 'Buffering...' : 'Loading...'
+      }}</span>
+
+      <span class="time total">{{ toHHMMSS(totalDuration) }}</span>
     </div>
 
     <!-- BUTTONS -->
-    <div class="buttons" :class="{ disabled: !loadedData }">
+    <div class="buttons">
       <span
         class="control-icon"
         role="button"
         aria-label="Previous file"
-        :tabindex="loadedData ? '0' : '-1'"
+        tabindex="0"
         @click="selectPrevious"
       >
         <PreviousIcon width="22" height="22" />
@@ -82,8 +115,10 @@
 
       <span
         class="control-icon"
+        :class="{ disabled: !loadedData }"
         role="button"
         :aria-label="`Back ${amountToSkip} seconds`"
+        :aria-disabled="!loadedData"
         :tabindex="loadedData ? '0' : '-1'"
         @click="rewind"
       >
@@ -91,26 +126,26 @@
         <span class="skip-text">{{ amountToSkip }}</span>
       </span>
 
-      <!-- PLAY/PAUSE -->
+      <!-- PLAY/PAUSE: works while loading too, it says what to do next -->
       <span
-        v-if="loadedData"
         class="control-icon play-pause"
         role="button"
         :aria-label="status === 'PAUSED' ? 'Play' : 'Pause'"
+        :aria-busy="waiting"
         tabindex="0"
-        @click="onPlayPauseClick"
+        @click="togglePlayPause"
       >
         <PlayIcon v-if="status === 'PAUSED'" class="play" width="24" />
         <PauseIcon v-else width="22" />
-      </span>
-      <span v-else class="control-icon play-pause" aria-label="Loading">
-        <Spinner radius="26" thickness="3" />
+        <Spinner v-if="waiting" class="ring" radius="84" thickness="3" />
       </span>
 
       <span
         class="control-icon"
+        :class="{ disabled: !loadedData }"
         role="button"
         :aria-label="`Forward ${amountToSkip} seconds`"
+        :aria-disabled="!loadedData"
         :tabindex="loadedData ? '0' : '-1'"
         @click="forward"
       >
@@ -120,10 +155,12 @@
 
       <span
         class="control-icon"
+        :class="{ disabled: !hasNext }"
         role="button"
         aria-label="Next file"
-        :tabindex="loadedData ? '0' : '-1'"
-        @click="selectNext()"
+        :aria-disabled="!hasNext"
+        :tabindex="hasNext ? '0' : '-1'"
+        @click="selectNext"
       >
         <NextIcon width="22" height="22" />
       </span>
@@ -153,13 +190,7 @@
         {{ sleepTimerMinutes ? sleepTimerRemainingDisplay : 'Sleep' }}
       </button>
 
-      <!-- Volume only changes with the up/down keys: show it when it's lowered -->
-      <span
-        v-if="volume < 1"
-        class="volume-level select-none"
-        title="Volume (up/down arrow keys)"
-        >Vol {{ Math.round(volume * 100) }}%</span
-      >
+      <VolumeSlider :volume="volume" @change="setVolume" />
     </div>
   </div>
 </template>
@@ -168,12 +199,14 @@
 import { mapGetters, mapMutations } from "vuex";
 import eventBus from "@/plugins/event-bus";
 import Helpers from "@/helpers/helper-functions";
+import MediaSession from "@/helpers/media-session";
 import {
   getAutoplayEnabled,
   getPlaybackRate,
   setPlaybackRate,
 } from "@/helpers/preferences";
 import PlaybackRateSelect from "@/components/audio-player/PlaybackRateSelect";
+import VolumeSlider from "@/components/audio-player/VolumeSlider";
 import RewindIcon from "@/components/shared/svg/RewindIcon.vue";
 import PlayIcon from "@/components/shared/svg/PlayIcon.vue";
 import PauseIcon from "@/components/shared/svg/PauseIcon.vue";
@@ -183,11 +216,24 @@ import NextIcon from "@/components/shared/svg/NextIcon.vue";
 import MoonIcon from "@/components/shared/svg/MoonIcon.vue";
 
 const POSITION_SAVE_INTERVAL_MS = 10000;
+// Several skips in a row while paused are saved once
+const PAUSED_SAVE_DELAY_MS = 600;
+// Shorter waits would only make the spinner flicker
+const BUFFERING_DELAY_MS = 250;
+// Waiting this long without receiving any data counts as a lost connection
+const STALL_TIMEOUT_MS = 15000;
+const RETRY_DELAYS_MS = [0, 2000, 5000, 10000, 20000];
+const NEXT_FILE_DELAY_MS = 2000;
+const UNDO_MIN_JUMP_S = 30;
+const UNDO_VISIBLE_MS = 10000;
+// A completed file's saved position is almost at its end: start it over
+const COMPLETED_TAIL_S = 30;
 
 export default {
   name: "AudioPlayer",
   components: {
     PlaybackRateSelect,
+    VolumeSlider,
     PlayIcon,
     PauseIcon,
     RewindIcon,
@@ -197,41 +243,50 @@ export default {
     MoonIcon,
   },
 
-  props: ["audioUrl", "fileName", "fileType", "startAt", "bookmarks"],
+  props: {
+    audioUrl: { type: String, default: "" },
+    fileName: { type: String, default: "" },
+    folderName: { type: String, default: "" },
+    fileType: { type: String, default: "" },
+    // Known before the audio loads, except for old files
+    duration: { type: Number, default: 0 },
+    startAt: { type: Number, default: 0 },
+    completed: { type: Boolean, default: false },
+    bookmarks: { type: Array, default: () => [] },
+    hasPrevious: { type: Boolean, default: false },
+    hasNext: { type: Boolean, default: false },
+    // async () => a new url for the same file. They expire after an hour.
+    refreshUrl: { type: Function, default: null },
+  },
+  emits: ["updateCurrentTime", "fileCompleted", "verAnterior", "verSiguiente"],
 
   data() {
     return {
       AP: null,
+      // What's displayed. It's set when seeking, without waiting for the
+      // audio to get there.
+      position: 0,
       totalDuration: 0,
-      timeElapsed: "0:00",
-      timeRemaining: "0:00",
-      totalDurationDisplay: "0:00",
-      timeAtHoverPoint: "0:00",
-
-      progressBarIsSliding: false,
-      progressBarWidth: undefined,
-      progressBarFillPercentage: 0,
-      progressBarBufferedPercentage: 0,
+      bufferedPercentage: 0,
+      dragTime: null,
+      hoverTime: null,
+      undoTime: null,
 
       loadedData: false,
-      pendingAutoplay: false,
+      buffering: false,
+      reconnecting: false,
+      loadFailed: false,
+      // What the user wants, even while there is nothing to play yet
+      playWhenReady: false,
+      status: "PAUSED",
+
       volume: 1,
       volumeStep: 0.1,
       playbackRate: 1,
-
       amountToSkip: 20,
-      status: "PAUSED",
-      refreshingBookmarks: false,
       countType: "COUNTUP",
-
-      mostrarModal: false,
-
-      lastPositionSaveAt: 0,
-      showNativePlayer: false,
-
-      // showResumeModal: true,
-      reanudarReproducción: false,
       clickTriggers: ["Enter", "Space"],
+      lastPositionSaveAt: 0,
 
       sleepTimerMinutesOptions: [15, 30, 45, 60],
       sleepTimerMinutes: null,
@@ -243,6 +298,22 @@ export default {
   computed: {
     ...mapGetters(["pageFirstInteraction", "avoidKeyListeners"]),
 
+    displayTime() {
+      return this.dragTime ?? this.position;
+    },
+    progressPercentage() {
+      return this.percentageOf(this.displayTime);
+    },
+    previewTime() {
+      return this.dragTime ?? this.hoverTime;
+    },
+    waiting() {
+      return (
+        !this.loadFailed &&
+        (!this.loadedData || this.buffering || this.reconnecting)
+      );
+    },
+
     sleepTimerRemainingDisplay() {
       return this.sleepTimerMinutes
         ? this.toHHMMSS(this.sleepTimerRemainingSeconds)
@@ -250,57 +321,268 @@ export default {
     },
   },
 
-  beforeUnmount() {
-    document.removeEventListener("keydown", this.onKeyDown);
-    this.clearSleepTimerInterval();
+  watch: {
+    status: "shareState",
+    waiting: "shareState",
+    fileName: "updateMediaSession",
+    folderName: "updateMediaSession",
+    hasNext: "updateMediaSession",
+    // The next file waited for a bookmark to be written
+    avoidKeyListeners(avoid) {
+      if (!avoid && this.nextFileIsWaiting) this.goToNextAfterEnd();
+    },
+  },
+
+  created() {
+    // Not in data(): nothing displays them
+    this.loadId = 0;
+    this.resumeFrom = 0;
+    this.pendingSeek = null;
+    this.retries = 0;
+    this.failedAt = 0;
+    this.lastDataAt = 0;
+    this.nextFileIsWaiting = false;
+    this.timers = {};
   },
 
   mounted() {
     document.addEventListener("keydown", this.onKeyDown);
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
+    window.addEventListener("online", this.onOnline);
     eventBus.$on("setCurrentTime", this.setCurrentTimeOnEvent);
+    this.updateMediaSession();
+    this.shareState();
+  },
+
+  beforeUnmount() {
+    this.flushPositionSave();
+    document.removeEventListener("keydown", this.onKeyDown);
+    document.removeEventListener("visibilitychange", this.onVisibilityChange);
+    window.removeEventListener("online", this.onOnline);
+    eventBus.$off("setCurrentTime", this.setCurrentTimeOnEvent);
+    this.stopDragging();
+    this.clearSleepTimerInterval();
+    Object.keys(this.timers).forEach(this.clearTimer);
+    this.loadId++;
+    this.AP?.pause();
+    MediaSession.clear();
   },
 
   methods: {
     ...mapMutations({
-      setTotalDuration: "audioPlayer/setTotalDuration",
+      setTotalDurationInStore: "audioPlayer/setTotalDuration",
       setFlooredCurrentTime: "audioPlayer/setFlooredCurrentTime",
+      setPlayerState: "audioPlayer/setPlayerState",
     }),
 
-    init(autoplay = false) {
+    // Loading
+
+    // A file was chosen but its url isn't here yet. The previous one stops
+    // right away, otherwise the controls would still act on it.
+    prepare(play = false) {
+      this.flushPositionSave();
+      this.resetPlayback();
       if (this.AP) {
         this.AP.pause();
+        this.AP.removeAttribute("src");
+        this.AP.load();
       }
-      this.AP = null;
-      this.loadedData = false;
-      this.pendingAutoplay = autoplay;
-      this.playbackRate = getPlaybackRate();
-      this.progressBarFillPercentage = 0;
-      this.progressBarBufferedPercentage = 0;
+      this.playWhenReady = play;
+      this.status = play ? "PLAYING" : "PAUSED";
+      this.setDuration(this.duration);
+      this.setPosition(this.startAt || 0);
+    },
 
+    // The url is here. Play may have been pressed in the meantime.
+    init(play = false) {
+      const start = this.pendingSeek ?? (this.startAt || 0);
+      this.resetPlayback();
+      this.playbackRate = getPlaybackRate();
+      this.load(this.audioUrl, start, play || this.playWhenReady);
+    },
+
+    resetPlayback() {
+      this.loadId++;
+      this.stopDragging();
+      this.cancelNextFile();
+      this.clearTimer("retry");
+      this.clearTimer("pausedSave");
+      this.hideUndo();
+      this.hoverTime = null;
+      this.pendingSeek = null;
+      this.retries = 0;
+      this.loadedData = false;
+      this.loadFailed = false;
+      this.reconnecting = false;
+      this.bufferedPercentage = 0;
+      this.stopBuffering();
+    },
+
+    load(url, start, play) {
+      this.loadedData = false;
+      this.loadFailed = false;
+      this.resumeFrom = start;
+      this.setPosition(start);
+      // Always the same element: phones only allow playing without a tap (the
+      // next file, for example) on one that was already played with a tap.
+      if (!this.AP) this.AP = this.createAudio();
+      this.AP.volume = this.volume;
+      this.AP.src = url;
+      this.lastDataAt = Date.now();
+      this.updateBuffering();
+      if (play) this.play();
+    },
+
+    createAudio() {
       const audio = new Audio();
       audio.onerror = this.onError;
       audio.onplay = this.onPlay;
       audio.onpause = this.onPause;
       audio.onended = this.onEnded;
       audio.ontimeupdate = this.onTimeupdate;
-      audio.onloadeddata = this.onLoadeddata;
+      audio.onloadedmetadata = this.onLoadedmetadata;
       audio.ondurationchange = this.onDurationChange;
       audio.onprogress = this.onProgress;
-      audio.type = this.fileType;
-      audio.volume = this.volume;
-      audio.src = this.audioUrl;
-      this.AP = audio;
+      ["waiting", "seeking", "seeked", "playing", "canplay"].forEach((name) =>
+        audio.addEventListener(name, this.updateBuffering)
+      );
+      return audio;
     },
 
-    resumePlayback(doResume) {
-      this.reanudarReproducción = doResume;
-      if (doResume) {
-        this.$nextTick(() => {
-          // null while its url is still being fetched, onLoadeddata plays it then
-          this.AP?.play();
-        });
+    onLoadedmetadata() {
+      this.setDuration(this.AP.duration);
+      let start = this.pendingSeek ?? this.resumeFrom;
+      const isSavedPosition = this.pendingSeek === null && !this.reconnecting;
+      if (
+        isSavedPosition &&
+        this.completed &&
+        start >= this.totalDuration - COMPLETED_TAIL_S
+      ) {
+        start = 0;
       }
+      this.pendingSeek = null;
+      if (start > 0) this.AP.currentTime = start;
+      this.AP.playbackRate = this.playbackRate;
+      this.setPosition(start);
+      this.loadedData = true;
+      this.reconnecting = false;
+      if (this.playWhenReady && this.AP.paused) this.play();
+      this.updateBuffering();
+      this.updateMediaPosition();
     },
+
+    // Lost connection
+
+    onError() {
+      if (!this.AP?.error) return;
+      this.reconnect();
+    },
+
+    // Gets a new url, in case it was the old one expiring, and goes on from
+    // the same position. It waits longer after each failed attempt.
+    reconnect() {
+      this.stopBuffering();
+      if (!this.reconnecting) this.failedAt = this.position;
+      if (!this.refreshUrl || this.retries >= RETRY_DELAYS_MS.length) {
+        return this.onLoadFailed();
+      }
+      this.reconnecting = true;
+      this.setTimer("retry", this.reload, RETRY_DELAYS_MS[this.retries++]);
+    },
+
+    async reload() {
+      const id = this.loadId;
+      let url;
+      try {
+        url = await this.refreshUrl();
+      } catch (_err) {
+        if (id === this.loadId) this.reconnect();
+        return;
+      }
+      // Another file was opened meanwhile
+      if (id !== this.loadId) return;
+      this.load(url, this.position, this.playWhenReady);
+    },
+
+    onLoadFailed() {
+      this.clearTimer("retry");
+      this.stopBuffering();
+      this.reconnecting = false;
+      this.loadedData = false;
+      this.loadFailed = true;
+      this.playWhenReady = false;
+      this.status = "PAUSED";
+    },
+
+    retry(play = this.playWhenReady) {
+      this.playWhenReady = play;
+      this.status = play ? "PLAYING" : "PAUSED";
+      this.loadFailed = false;
+      this.retries = 0;
+      this.reconnect();
+    },
+
+    onOnline() {
+      if (this.loadFailed || this.reconnecting) this.retry();
+    },
+
+    // Buffering
+
+    // Worked out from the state of the audio and not from which event came,
+    // whose order changes between browsers.
+    updateBuffering() {
+      const { AP } = this;
+      if (!AP || this.loadFailed) return;
+      const stalled =
+        !this.loadedData || AP.seeking || (!AP.paused && AP.readyState < 3);
+      if (!stalled) return this.stopBuffering();
+      if (!this.buffering && !this.timers.buffering) {
+        this.setTimer(
+          "buffering",
+          () => (this.buffering = true),
+          BUFFERING_DELAY_MS
+        );
+      }
+      if (!this.timers.stall) this.watchStall();
+    },
+
+    watchStall() {
+      // Saving data, some browsers don't load anything until it's played
+      if (!this.playWhenReady && this.AP.networkState === 1) {
+        this.lastDataAt = Date.now();
+      }
+      const silence = Date.now() - this.lastDataAt;
+      if (silence >= STALL_TIMEOUT_MS) return this.reconnect();
+      this.setTimer("stall", this.watchStall, STALL_TIMEOUT_MS - silence);
+    },
+
+    stopBuffering() {
+      this.clearTimer("buffering");
+      this.clearTimer("stall");
+      this.buffering = false;
+      // Counts from when the next wait starts
+      this.lastDataAt = Date.now();
+    },
+
+    onProgress() {
+      this.lastDataAt = Date.now();
+      this.updateBuffered();
+    },
+
+    // Only what follows the current position: there may be other parts loaded,
+    // from before a jump.
+    updateBuffered() {
+      const ranges = this.AP?.buffered;
+      let end = 0;
+      for (let i = 0; i < (ranges?.length || 0); i++) {
+        if (ranges.start(i) <= this.position + 1 && ranges.end(i) > this.position) {
+          end = ranges.end(i);
+        }
+      }
+      this.bufferedPercentage = this.percentageOf(end);
+    },
+
+    // Shortcuts
 
     onKeyDown(e) {
       if (!this.shouldHandleKey(e)) return;
@@ -312,7 +594,7 @@ export default {
           if (e.target.classList.contains("control-icon")) {
             e.target.click();
           } else {
-            this.onPlayPauseClick();
+            this.togglePlayPause();
           }
         }
       } else {
@@ -356,143 +638,147 @@ export default {
     // Native audio methods
 
     onTimeupdate(e) {
-      // late event from the previous file's audio
-      if (e.target !== this.AP) return;
+      // Not loaded: the audio going back to 0 when its file changes
+      if (e.target !== this.AP || !this.loadedData) return;
 
-      const fooredCurrentTime = Math.floor(e.target.currentTime);
-      this.setFlooredCurrentTime(fooredCurrentTime);
+      this.setPosition(e.target.currentTime);
+      this.updateBuffered();
+      this.updateBuffering();
+      if (this.position > this.failedAt + 5) this.retries = 0;
 
-      this.renderProgress();
       // By clock and not by number of events, whose rate depends on the browser.
-      // Paused: only seeking gets here, and it's saved once playback goes on.
+      // Paused: only seeking gets here, and seekTo saves it.
       if (
         this.status === "PLAYING" &&
         Date.now() - this.lastPositionSaveAt >= POSITION_SAVE_INTERVAL_MS
       ) {
-        this.lastPositionSaveAt = Date.now();
-        this.$emit("updateCurrentTime", {
-          currentTime: fooredCurrentTime,
-          silent: true,
-        });
+        this.savePosition();
       }
     },
 
     onDurationChange(e) {
-      const duration = e.target.duration;
-      if (duration === Infinity) {
-        console.log("  Infinity");
-      }
-      this.totalDuration = duration;
-      this.setTotalDuration(duration);
-    },
-
-    onLoadeddata(e) {
-      this.AP.currentTime = this.startAt;
-      this.AP.playbackRate = this.playbackRate;
-      this.loadedData = true;
-
-      this.$nextTick(() => {
-        this.initProgressBar();
-
-        this.AP.addEventListener("progress", this.progress);
-        this.AP.addEventListener("timeupdate", this.timeupdate);
-
-        this.totalDurationDisplay = this.toHHMMSS(this.totalDuration);
-        this.positionBookmarks();
-        this.renderProgress();
-        const shouldAutoplay = this.pendingAutoplay && getAutoplayEnabled();
-        this.pendingAutoplay = false;
-        if (this.reanudarReproducción || shouldAutoplay) {
-          this.AP.play();
-        }
-      });
-    },
-
-    initProgressBar() {
-      const progressBarUI = document.querySelector(".progress-bar-clickable");
-      this.progressBarWidth = progressBarUI.getBoundingClientRect().width;
-
-      progressBarUI.addEventListener("touchmove", this.onProgressBarMousemove, {
-        passive: true,
-      });
-
-      progressBarUI.addEventListener(
-        "touchstart",
-        this.onProgressBarMousedown,
-        { passive: false }
-      );
-    },
-
-    onProgress(e) {
-      if (this.progressBarIsSliding) return;
-      const el = e.target;
-      const bf = el.buffered;
-      const duration = el.duration;
-
-      for (let i = 0; i < bf.length; i++) {
-        // console.log(bf.start(i));
-        const percentage = (bf.end(i) * 100) / duration;
-        this.progressBarBufferedPercentage = percentage;
-      }
+      // NaN when the previous file is unloaded
+      if (e.target.duration > 0) this.setDuration(e.target.duration);
     },
 
     onPlay() {
+      this.playWhenReady = true;
       this.status = "PLAYING";
       this.lastPositionSaveAt = Date.now();
+      this.cancelNextFile();
+      this.updateBuffering();
+      this.updateMediaPosition();
     },
 
-    onPause(e, refreshCache = false) {
+    // Also when it wasn't us: a phone call, unplugged headphones...
+    onPause() {
+      if (!this.loadedData || this.reconnecting) return;
+      this.playWhenReady = false;
       this.status = "PAUSED";
-      if (this.AP.currentTime !== this.AP.duration)
+      this.updateBuffering();
+      if (this.AP.currentTime !== this.AP.duration) {
+        this.clearTimer("pausedSave");
         this.$emit("updateCurrentTime", {
           currentTime: Math.floor(this.AP.currentTime),
-          refreshCache,
         });
+      }
     },
 
     onEnded(e) {
       const updateTime = Math.floor(e.target.currentTime) - this.amountToSkip;
 
+      this.playWhenReady = false;
+      this.status = "PAUSED";
       this.$emit("updateCurrentTime", { currentTime: Math.max(0, updateTime) });
       this.$emit("fileCompleted");
 
-      setTimeout(() => {
-        this.selectNext(true);
-      }, 2000);
+      if (this.hasNext) {
+        this.setTimer("nextFile", this.goToNextAfterEnd, NEXT_FILE_DELAY_MS);
+      }
     },
 
-    async onError(e) {
-      if (e.target.networkState === 3) {
-        this.onPause(e, true);
-      }
+    goToNextAfterEnd() {
+      // Changing the file would close the bookmark being written
+      this.nextFileIsWaiting = this.avoidKeyListeners;
+      if (this.nextFileIsWaiting) return;
+      this.$emit("verSiguiente", getAutoplayEnabled());
+    },
+
+    cancelNextFile() {
+      this.clearTimer("nextFile");
+      this.nextFileIsWaiting = false;
+    },
+
+    // Saving the position
+
+    savePosition() {
+      this.lastPositionSaveAt = Date.now();
+      this.clearTimer("pausedSave");
+      this.$emit("updateCurrentTime", {
+        currentTime: Math.floor(this.position),
+        silent: true,
+      });
+    },
+
+    // Before leaving the file, or the app going to the background, from where
+    // it may never come back
+    flushPositionSave() {
+      const pending = this.status === "PLAYING" || this.timers.pausedSave;
+      if (this.loadedData && pending) this.savePosition();
+    },
+
+    onVisibilityChange() {
+      if (document.visibilityState === "hidden") this.flushPositionSave();
     },
 
     // Buttons
 
+    play() {
+      if (this.loadFailed) return this.retry(true);
+      this.playWhenReady = true;
+      this.status = "PLAYING";
+      this.AP?.play()?.catch((err) => {
+        // The browser wants a tap first. Other rejections are an interrupted
+        // play(), or a loading error that onError takes care of.
+        if (err.name === "NotAllowedError") this.pause();
+      });
+    },
+
+    pause() {
+      this.playWhenReady = false;
+      this.status = "PAUSED";
+      this.cancelNextFile();
+      this.AP?.pause();
+    },
+
+    togglePlayPause() {
+      if (this.status === "PAUSED") this.play();
+      else this.pause();
+    },
+
     speedUp() {
-      if (this.playbackRate < 4) {
-        this.playbackRate += 0.25;
-        this.AP.playbackRate = this.playbackRate;
-        setPlaybackRate(this.playbackRate);
-      }
+      if (this.playbackRate < 4) this.changePlaybackRate(this.playbackRate + 0.25);
     },
     speedDown() {
-      if (this.playbackRate > 0.25) {
-        this.playbackRate -= 0.25;
-        this.AP.playbackRate = this.playbackRate;
-        setPlaybackRate(this.playbackRate);
-      }
+      if (this.playbackRate > 0.25)
+        this.changePlaybackRate(this.playbackRate - 0.25);
     },
     resetPlaybackRate() {
-      this.playbackRate = 1;
-      this.AP.playbackRate = this.playbackRate;
-      setPlaybackRate(this.playbackRate);
+      this.changePlaybackRate(1);
+    },
+    changePlaybackRate(rate) {
+      this.playbackRate = rate;
+      if (this.AP) this.AP.playbackRate = rate;
+      setPlaybackRate(rate);
+      this.updateMediaPosition();
     },
 
     changeVolume(delta) {
-      const volume = Math.round((this.volume + delta) * 100) / 100;
+      this.setVolume(Math.round((this.volume + delta) * 100) / 100);
+    },
+    setVolume(volume) {
       this.volume = Math.min(1, Math.max(0, volume));
-      this.AP.volume = this.volume;
+      if (this.AP) this.AP.volume = this.volume;
     },
 
     // Sleep Timer
@@ -521,7 +807,7 @@ export default {
       this.sleepTimerIntervalId = setInterval(() => {
         this.sleepTimerRemainingSeconds--;
         if (this.sleepTimerRemainingSeconds <= 0) {
-          if (this.AP) this.AP.pause();
+          this.pause();
           this.cancelSleepTimer();
         }
       }, 1000);
@@ -540,217 +826,187 @@ export default {
       }
     },
 
-    // The first play of the session is the same as choosing to resume
-    onPlayPauseClick() {
-      if (this.pageFirstInteraction && this.status === "PAUSED") {
-        this.resumePlayback(true);
-      } else {
-        this.togglePlayPause();
-      }
-    },
-
-    togglePlayPause() {
-      if (this.status === "PAUSED") {
-        this.AP.play();
-      } else {
-        this.AP.pause();
-      }
-    },
-
+    // Like in other players: back to the start first, then to the previous file
     selectPrevious() {
-      this.AP.pause();
-      if (this.AP.currentTime < 2) {
-        this.$emit("verAnterior");
+      if (this.hasPrevious && (!this.loadedData || this.position < 3)) {
+        this.$emit("verAnterior", this.status === "PLAYING");
       } else {
-        this.AP.currentTime = 0;
-        this.AP.play();
+        this.seekTo(0, { offerUndo: true });
       }
     },
 
-    selectNext(auto = false) {
-      this.AP.pause();
-      this.$emit("verSiguiente", auto);
+    selectNext() {
+      if (!this.hasNext) return;
+      this.$emit("verSiguiente", this.status === "PLAYING");
     },
 
     toggleCountType() {
       this.countType = this.countType === "COUNTDOWN" ? "COUNTUP" : "COUNTDOWN";
-      if (this.countType === "COUNTDOWN") {
-        this.renderCountdown();
-      } else {
-        this.renderCountUp();
-      }
     },
 
     rewind() {
-      if (this.AP.currentTime - this.amountToSkip <= 1) this.AP.currentTime = 0;
-      else this.AP.currentTime -= this.amountToSkip;
+      if (!this.loadedData) return;
+      const time = this.AP.currentTime - this.amountToSkip;
+      this.seekTo(time <= 1 ? 0 : time);
     },
 
     forward() {
-      if (this.AP.currentTime + this.amountToSkip >= this.AP.duration) return;
-      this.AP.currentTime += this.amountToSkip;
+      if (!this.loadedData) return;
+      const time = this.AP.currentTime + this.amountToSkip;
+      if (time < this.AP.duration) this.seekTo(time);
     },
 
-    // Progress Bar Handlers
+    // Seeking
 
-    onProgressBarMouseover(e) {
-      const verticalMark = document.querySelector(
-        ".progress-bar-vertical-mark"
-      );
-      verticalMark.classList.remove("hidden");
-    },
-
-    onProgressBarMouseleave(e) {
-      const verticalMark = document.querySelector(
-        ".progress-bar-vertical-mark"
-      );
-      verticalMark.classList.add("hidden");
-    },
-
-    onProgressBarMousedown(e) {
-      let offsetX = e.offsetX;
-      this.progressBarIsSliding = true;
-
-      if (offsetX) this.setCurrentTimeWithMousePos(offsetX);
-
-      document.addEventListener("mousemove", this.slideProgressBar);
-      document.addEventListener("touchmove", this.slideProgressBar);
-      document.addEventListener("mouseup", this.stopSlideProgressBar);
-      // Without these, after dragging with a finger the next tap anywhere
-      // would still move the position
-      document.addEventListener("touchend", this.stopSlideProgressBar);
-      document.addEventListener("touchcancel", this.stopSlideProgressBar);
-    },
-
-    // onProgressBarMouseup(e) {
-    // this.progressBarIsSliding = false;
-    // this.setCurrentTimeWithMousePos(e.offsetX);
-    // },
-
-    onProgressBarMousemove(e) {
-      let clientX;
-      if (e.touches) clientX = e.touches[0].clientX;
-      else clientX = e.clientX;
-
-      const xpos = clientX - e.target.getBoundingClientRect().left;
-
-      this.timeAtHoverPoint = this.toHHMMSS(this.timeByMousePosition(xpos));
-
-      this.positionVerticalMarkWithMousePos(xpos);
-      // if (this.progressBarIsSliding) {
-      //   this.setCurrentTimeWithMousePos(xpos);
-      // }
-    },
-
-    slideProgressBar(e) {
-      const slider = document
-        .querySelector(".progress-bar-clickable")
-        .getBoundingClientRect();
-
-      let clientX;
-      if (e.touches) clientX = e.touches[0].clientX;
-      else clientX = e.clientX;
-
-      const xpos = clientX - slider.left;
-      this.setCurrentTimeWithMousePos(xpos);
-    },
-
-    stopSlideProgressBar(e) {
-      this.progressBarIsSliding = false;
-      document.removeEventListener("mousemove", this.slideProgressBar);
-      document.removeEventListener("touchmove", this.slideProgressBar);
-      document.removeEventListener("mouseup", this.stopSlideProgressBar);
-      document.removeEventListener("touchend", this.stopSlideProgressBar);
-      document.removeEventListener("touchcancel", this.stopSlideProgressBar);
-    },
-
-    // Progress Bar Helpers
-
-    setCurrentTimeWithMousePos(xpos) {
-      this.AP.currentTime = this.timeByMousePosition(xpos);
-      this.setProgressBarWithCurrentTime();
-    },
-
-    setProgressBarWithCurrentTime() {
-      this.progressBarFillPercentage = Math.round(
-        (this.AP.currentTime * 100) / this.totalDuration
-      );
+    seekTo(time, { offerUndo = false } = {}) {
+      const from = this.position;
+      const target = Math.max(0, time);
+      this.cancelNextFile();
+      this.setPosition(target);
+      if (!this.loadedData) {
+        this.pendingSeek = target;
+        return;
+      }
+      this.AP.currentTime = target;
+      if (offerUndo && Math.abs(target - from) >= UNDO_MIN_JUMP_S) {
+        this.showUndo(from);
+      }
+      this.updateBuffered();
+      this.updateBuffering();
+      this.updateMediaPosition();
+      if (this.status === "PAUSED") {
+        this.setTimer("pausedSave", this.savePosition, PAUSED_SAVE_DELAY_MS);
+      }
     },
 
     setCurrentTimeOnEvent(time) {
-      this.AP.currentTime = time;
-      this.setProgressBarWithCurrentTime();
+      this.seekTo(time, { offerUndo: true });
     },
 
-    timeByMousePosition(xpos) {
-      const percentage = Math.round((xpos * 100) / this.progressBarWidth);
-      return (this.AP.duration / 100) * percentage;
+    // After several jumps in a row it goes back to where the first one started
+    showUndo(time) {
+      this.undoTime ??= time;
+      this.setTimer("undo", this.hideUndo, UNDO_VISIBLE_MS);
     },
 
-    percentageByMousePos(xpos) {
-      let percentage = Math.round((xpos * 100) / this.progressBarWidth);
-      if (percentage <= 0) {
-        percentage = 0;
-      } else if (percentage >= 100) {
-        percentage = 100;
+    hideUndo() {
+      this.clearTimer("undo");
+      this.undoTime = null;
+    },
+
+    undoSeek() {
+      const time = this.undoTime;
+      this.hideUndo();
+      this.seekTo(time);
+    },
+
+    // Progress bar: dragging only moves the dot, the audio moves on release
+
+    onDragStart(e) {
+      if (!this.loadedData || e.button > 0 || this.dragTime !== null) return;
+      this.dragPointerId = e.pointerId;
+      this.dragTime = this.timeAt(e.clientX);
+      document.addEventListener("pointermove", this.onDrag);
+      document.addEventListener("pointerup", this.onDragEnd);
+      // The finger went up or down and the browser is scrolling instead
+      document.addEventListener("pointercancel", this.onDragCancel);
+    },
+
+    onDrag(e) {
+      if (e.pointerId !== this.dragPointerId) return;
+      this.dragTime = this.timeAt(e.clientX);
+    },
+
+    onDragEnd(e) {
+      if (e.pointerId !== this.dragPointerId) return;
+      // Never the very end: it would finish the file and open the next one
+      const time = Math.min(this.dragTime, Math.max(0, this.totalDuration - 1));
+      this.stopDragging();
+      this.seekTo(time, { offerUndo: true });
+    },
+
+    onDragCancel(e) {
+      if (e.pointerId === this.dragPointerId) this.stopDragging();
+    },
+
+    stopDragging() {
+      this.dragTime = null;
+      document.removeEventListener("pointermove", this.onDrag);
+      document.removeEventListener("pointerup", this.onDragEnd);
+      document.removeEventListener("pointercancel", this.onDragCancel);
+    },
+
+    onHover(e) {
+      if (e.pointerType === "mouse" && this.totalDuration) {
+        this.hoverTime = this.timeAt(e.clientX);
       }
-      return percentage;
     },
 
-    positionVerticalMarkWithMousePos(xpos) {
-      const percentage = this.percentageByMousePos(xpos);
-      const verticalMark = document.querySelector(
-        ".progress-bar-vertical-mark"
-      );
-      verticalMark.style.left = percentage + "%";
+    // Measured every time: the width changes when the phone is rotated
+    timeAt(clientX) {
+      const { left, width } = this.$refs.progressBar.getBoundingClientRect();
+      if (!width) return 0;
+      const fraction = Math.min(1, Math.max(0, (clientX - left) / width));
+      return fraction * this.totalDuration;
     },
 
-    renderProgress() {
-      this.setProgressBarWithCurrentTime();
-
-      if (this.countType === "COUNTUP") {
-        this.renderCountUp();
-      } else {
-        this.renderCountdown();
-      }
-    },
-    renderCountUp() {
-      this.timeElapsed = this.toHHMMSS(this.AP.currentTime);
-    },
-    renderCountdown() {
-      let timeLeft = this.totalDuration - this.AP.currentTime;
-      this.timeRemaining = this.toHHMMSS(timeLeft);
+    percentageOf(time) {
+      if (!this.totalDuration) return 0;
+      return Math.min(100, Math.max(0, (time * 100) / this.totalDuration));
     },
 
-    cerrarModal() {
-      this.mostrarModal = false;
+    // Shared state
+
+    setPosition(time) {
+      this.position = time;
+      this.setFlooredCurrentTime(Math.floor(time));
     },
 
-    positionBookmarks() {
-      this.bookmarks.forEach((bm, b) => {
-        const ref = this.$refs[`${"bm_" + bm._id}`][0];
-        ref.style.left = this.getBookmarkPercentage(bm.time);
+    setDuration(duration) {
+      this.totalDuration = Number.isFinite(duration) ? duration : 0;
+      this.setTotalDurationInStore(this.totalDuration);
+    },
+
+    shareState() {
+      this.setPlayerState({
+        playing: this.status === "PLAYING",
+        waiting: this.waiting,
+      });
+      MediaSession.setPlaying(this.status === "PLAYING");
+    },
+
+    updateMediaSession() {
+      MediaSession.setFile({ title: this.fileName, folder: this.folderName });
+      MediaSession.setActions({
+        play: this.play,
+        pause: this.pause,
+        seekbackward: this.rewind,
+        seekforward: this.forward,
+        seekto: ({ seekTime }) => this.seekTo(seekTime),
+        previoustrack: this.selectPrevious,
+        nexttrack: this.hasNext ? this.selectNext : null,
       });
     },
 
-    refreshBookmarks() {
-      this.refreshingBookmarks = true;
-      this.$nextTick(() => {
-        this.refreshingBookmarks = false;
-        this.$nextTick(() => {
-          this.positionBookmarks();
-        });
+    updateMediaPosition() {
+      MediaSession.setPosition({
+        duration: this.totalDuration,
+        position: this.position,
+        playbackRate: this.playbackRate,
       });
     },
 
-    getBookmarkPercentage(timestamp) {
-      const percentage = Math.round((timestamp * 100) / this.AP.duration);
-      return percentage + "%";
+    setTimer(name, callback, delay) {
+      this.clearTimer(name);
+      this.timers[name] = setTimeout(() => {
+        delete this.timers[name];
+        callback();
+      }, delay);
     },
 
-    irAMarcador(bookmark) {
-      this.AP.currentTime = bookmark.time;
-      this.renderProgress();
+    clearTimer(name) {
+      clearTimeout(this.timers[name]);
+      delete this.timers[name];
     },
 
     toHHMMSS: Helpers.toHHMMSS,
@@ -810,6 +1066,10 @@ export default {
   border: 3px solid var(--surface-0);
   box-sizing: content-box;
   border-radius: 50%;
+  &.dragging {
+    width: 24px;
+    height: 24px;
+  }
 }
 
 .progress-bar-clickable {
@@ -821,37 +1081,20 @@ export default {
   cursor: pointer;
 }
 
-.progress-bar-vertical-mark {
+.seek-preview {
   position: absolute;
-  top: 50%;
-  width: 3px;
-  height: 18px;
-  transform: translate(-50%, -50%);
-  background: var(--text);
-  border-radius: 2px;
-  &.hidden {
-    display: none;
-  }
-}
-
-// Touch screens would leave it behind after every tap
-@media (hover: none) {
-  .progress-bar-vertical-mark {
-    display: none;
-  }
-}
-
-.progress-bar-vertical-mark-info {
-  position: absolute;
-  bottom: calc(100% + var(--space-1));
-  left: 50%;
+  bottom: calc(50% + 18px);
+  // Stays inside of the screen at both ends
+  left: clamp(28px, var(--at), calc(100% - 28px));
   transform: translateX(-50%);
   padding: var(--space-1) var(--space-2);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  background: var(--surface-2);
+  background: var(--surface-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  pointer-events: none;
 }
 
 .bookmark {
@@ -878,7 +1121,7 @@ export default {
 }
 
 .time {
-  // Same width on both sides keeps "Resume" centered
+  // Same width on both sides keeps what's in the middle centered
   min-width: 72px;
   text-align: left;
   font-size: var(--text-sm);
@@ -889,7 +1132,7 @@ export default {
   }
 }
 
-.resume {
+.time-action {
   min-height: 36px;
   padding: 0 var(--space-3);
   font-size: var(--text-sm);
@@ -900,6 +1143,16 @@ export default {
   border: none;
   border-radius: var(--radius-full);
   cursor: pointer;
+}
+
+.retry {
+  color: var(--danger);
+  background: var(--danger-surface);
+}
+
+.player-state {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 
 // Buttons
@@ -942,10 +1195,18 @@ export default {
   }
 }
 
-.buttons.disabled .control-icon {
+// Around the button, which still works
+.ring {
+  position: absolute;
+  inset: -6px;
+  color: var(--accent);
+}
+
+.control-icon.disabled {
+  opacity: 0.35;
   cursor: default;
-  &:not(.play-pause) {
-    opacity: 0.4;
+  &:hover {
+    background: transparent;
   }
 }
 
@@ -987,10 +1248,5 @@ export default {
     color: var(--accent);
     background: var(--accent-soft);
   }
-}
-
-.volume-level {
-  font-size: var(--text-sm);
-  color: var(--text-muted);
 }
 </style>

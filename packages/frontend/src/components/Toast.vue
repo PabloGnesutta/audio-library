@@ -56,7 +56,9 @@ export default {
 <style lang="scss" scoped>
 .toasts {
   position: fixed;
-  bottom: calc(var(--bottom-nav-height) + var(--space-3));
+  bottom: calc(
+    var(--bottom-nav-height) + var(--mini-player-height) + var(--space-3)
+  );
   left: var(--space-3);
   right: var(--space-3);
   z-index: 999;

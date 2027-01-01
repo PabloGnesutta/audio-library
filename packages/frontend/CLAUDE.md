@@ -34,6 +34,28 @@ pairs with `audiolibrary-backend`.
   meant for a field, a button or an open modal (anything rendering
   `.backdrop`).
 
+## Player (2027-01-01)
+
+- **What's displayed is `position`, not the audio's `currentTime`**: it's set
+  when seeking (always through `seekTo()`), without waiting for the audio to
+  get there. Buffering is worked out in `updateBuffering()` from the state of
+  the audio, not from which event came.
+- **Opening a file** has two steps, both called by `Home.vue`'s `openFile()`:
+  `prepare()` unloads the previous file right away, `init()` loads the new one
+  once its url is here. Anything asynchronous in between must check that the
+  file is still the current one.
+- **Lost connection**: links to the audio expire after an hour. `reconnect()`
+  asks `Home.vue` for a new one (`refreshUrl` prop) and goes on from the same
+  position, with a few attempts before showing "Try again".
+- There is a single `Audio` element for all the files: phones only allow
+  playing without a tap on one that was already played with a tap.
+- `helpers/media-session.js`: lock screen and headphone controls.
+- `MiniPlayer.vue`: shown on phones while the library covers the player. It
+  reads the state from the `audioPlayer` store module. What floats at the
+  bottom of the screen has to add `--mini-player-height`.
+- "Play on select" is on by default; the file restored when the app opens
+  never plays by itself.
+
 ## Design system (2026-12-31)
 
 The app is used mostly on phones. Styles start from the phone and
@@ -147,15 +169,14 @@ Conventions for adding more:
 
 Not covered yet: any component that touches `vue-router` directly, or
 the native-`<audio>`-driven parts of `AudioPlayer.vue` (play/pause,
-scrubbing, bookmarks) or the drag handlers in `TreeNavigation.vue` —
+bookmarks) or the drag handlers in `TreeNavigation.vue` —
 those lean on real browser APIs (`<audio>`, `DataTransfer`) that are
 either unavailable or awkward to fake under jsdom, and are better
 candidates for e2e coverage later than for `mount()`-level tests.
-`AudioPlayer.test.js` is the one exception so far: it covers the keyboard
-shortcuts and the sleep timer (added 2026-08-30), which is plain component state/timers and
-never touches `this.AP` except a guarded `.pause()` call, so it's
-testable by stubbing `wrapper.vm.AP` and driving `vi.useFakeTimers()`
-rather than a real `<audio>` element.
+`AudioPlayer.test.js` is the exception: seeking, buffering, reconnecting, the
+shortcuts and the sleep timer are tested with a fake `wrapper.vm.AP` and
+`vi.useFakeTimers()`. Unmount those players, they listen to the keys of the
+whole document.
 
 ## e2e tests (Playwright, added 2026-08-30)
 

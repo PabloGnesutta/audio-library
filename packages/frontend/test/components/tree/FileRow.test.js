@@ -67,10 +67,21 @@ describe('FileRow', () => {
     expect(wrapper.emitted('openFile')).toBeTruthy();
   });
 
-  test('clicking the file name does not emit openFile when the row is already active', async () => {
+  test('clicking the file name emits openFile on the active row too: it goes back to the player', async () => {
     const wrapper = mount(FileRow, { props: { file: makeFile(), active: true } });
     await wrapper.find('.file-name').trigger('click');
-    expect(wrapper.emitted('openFile')).toBeFalsy();
+    expect(wrapper.emitted('openFile')).toBeTruthy();
+  });
+
+  test('shows how much is left of a file that was started, until completed', () => {
+    const render = (overrides) =>
+      mount(FileRow, {
+        props: { file: makeFile({ duration: 10800, metaData: { currentTime: 2700 }, ...overrides }) },
+      });
+    expect(render().find('.time-left').text()).toBe('2 h 15 min left');
+    expect(render().find('.listened span').element.style.width).toBe('25%');
+    expect(render({ completed: true }).find('.time-left').exists()).toBe(false);
+    expect(render({ metaData: { currentTime: 0 } }).find('.listened').exists()).toBe(false);
   });
 
   // Actions live in the bar shown while files are selected, so that the row

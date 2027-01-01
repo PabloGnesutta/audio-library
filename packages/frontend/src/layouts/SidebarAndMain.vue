@@ -9,6 +9,11 @@
       </div>
     </main>
 
+    <!-- Phones only: on the desktop the player is always on screen -->
+    <div v-if="miniPlayerVisible" class="mini-player-area">
+      <slot name="mini-player" />
+    </div>
+
     <!-- Phones only: the library and the player are one screen each -->
     <nav class="bottom-nav select-none" aria-label="Main">
       <button
@@ -45,6 +50,22 @@ export default {
     };
   },
 
+  computed: {
+    miniPlayerVisible() {
+      return this.sidebarVisible && !!this.$slots["mini-player"];
+    },
+  },
+
+  watch: {
+    miniPlayerVisible(visible) {
+      document.documentElement.classList.toggle("mini-player-visible", visible);
+    },
+  },
+
+  beforeUnmount() {
+    document.documentElement.classList.remove("mini-player-visible");
+  },
+
   methods: {
     openSidebar() {
       this.sidebarVisible = true;
@@ -77,7 +98,7 @@ export default {
 
 .sidebar {
   position: absolute;
-  inset: 0 0 var(--bottom-nav-height);
+  inset: 0 0 calc(var(--bottom-nav-height) + var(--mini-player-height));
   background: var(--surface-1);
 }
 
@@ -90,6 +111,14 @@ export default {
   .sidebar-visible .main {
     visibility: hidden;
   }
+}
+
+.mini-player-area {
+  position: absolute;
+  bottom: var(--bottom-nav-height);
+  left: 0;
+  right: 0;
+  height: var(--mini-player-height);
 }
 
 .bottom-nav {
@@ -146,6 +175,7 @@ export default {
     padding: var(--space-5) var(--space-5) var(--space-6);
   }
 
+  .mini-player-area,
   .bottom-nav {
     display: none;
   }

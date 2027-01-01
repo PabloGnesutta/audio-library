@@ -50,6 +50,15 @@
   --header-height: 56px;
   /* Phones only: see SidebarAndMain.vue */
   --bottom-nav-height: calc(60px + env(safe-area-inset-bottom));
+  --mini-player-height: 0px;
+}
+
+/* Phones only, set by SidebarAndMain.vue: what floats at the bottom of the
+   screen has to stay above it */
+@media (max-width: 699.98px) {
+  :root.mini-player-visible {
+    --mini-player-height: 60px;
+  }
 }
 
 @media (min-width: 700px) {

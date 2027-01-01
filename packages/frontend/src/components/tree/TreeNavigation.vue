@@ -117,6 +117,9 @@
                 @toggleFileSelected="toggleFileSelected(file, $event)"
               />
             </div>
+            <p v-if="folderNote(item)" class="folder-note select-none">
+              {{ folderNote(item) }}
+            </p>
           </div>
         </div>
       </div>
@@ -168,11 +171,12 @@
       <button
         type="button"
         class="icon-btn"
-        aria-label="Mark as completed"
-        title="Mark as completed"
-        @click="markMultipleFilesComplete"
+        :aria-label="completedActionLabel"
+        :title="completedActionLabel"
+        @click="toggleMultipleFilesCompleted"
       >
-        <CheckIcon width="20" />
+        <UncheckIcon v-if="selectionIsCompleted" width="20" />
+        <CheckIcon v-else width="20" />
       </button>
       <button
         type="button"
@@ -240,6 +244,7 @@ import FolderPlusIcon from '@/components/shared/svg/FolderPlusIcon';
 import TrashIcon from '@/components/shared/svg/TrashIcon';
 import TagIcon from '@/components/shared/svg/TagIcon';
 import CheckIcon from '@/components/shared/svg/CheckIcon';
+import UncheckIcon from '@/components/shared/svg/UncheckIcon';
 import ShareIcon from '@/components/shared/svg/ShareIcon';
 
 export default {
@@ -265,6 +270,7 @@ export default {
     TrashIcon,
     TagIcon,
     CheckIcon,
+    UncheckIcon,
     ShareIcon,
   },
   data() {
@@ -287,6 +293,15 @@ export default {
       allTags: 'tree/allTags',
       sortOrder: 'tree/sortOrder',
     }),
+
+    selectionIsCompleted() {
+      return this.selectedFiles.every((file) => file.completed);
+    },
+    completedActionLabel() {
+      return this.selectionIsCompleted
+        ? 'Mark as not completed'
+        : 'Mark as completed';
+    },
   },
 
   watch: {
@@ -388,7 +403,7 @@ export default {
       const { fileIndex } = TreeHelper.indexesByFileId(result.fileId);
       if (fileIndex === -1) return;
 
-      this.openFileWithIndexes(treeIndex, fileIndex, result.time);
+      this.openFileWithIndexes(treeIndex, fileIndex, { seekTime: result.time });
       if (this.foldersStatus[treeIndex] !== 'DESPLEGADA') {
         this.toggleFolder(treeIndex);
       }
@@ -414,6 +429,7 @@ export default {
     },
 
     onOpenSharedFile(file) {
+      this.setActiveFile({});
       this.$emit('sharedFileSelected', file);
     },
 
@@ -432,6 +448,15 @@ export default {
         this.activeTagFilters.includes(tag)
       );
     },
+
+    // Why an open folder shows no files
+    folderNote({ files, loaded }) {
+      if (!loaded) return 'Loading...';
+      if (!files.length) return 'No files in this folder yet';
+      if (!files.some(this.fileMatchesTagFilter)) return 'No files with these tags';
+      return null;
+    },
+
     onMovingFile(file) {
       this.filesStatus[file._id] = 'moving';
     },
@@ -468,13 +493,14 @@ export default {
       this.selectedFiles = [];
     },
 
-    async markMultipleFilesComplete() {
+    async toggleMultipleFilesCompleted() {
+      const completed = !this.selectionIsCompleted;
       const fileIdsList = this.selectedFiles.map((file) => file._id);
       try {
         const { data } = await FileController.updateMultipleFiles(
           fileIdsList,
           'completed',
-          true
+          completed
         );
         this.refreshTree({ folders: data.folders, files: data.files });
         this.selectedFiles = [];
@@ -532,14 +558,14 @@ export default {
       const { fileIndex } = TreeHelper.indexesByFileId(fileId);
       if (fileIndex === -1) return;
 
-      this.openFileWithIndexes(treeIndex, fileIndex);
+      this.openFileWithIndexes(treeIndex, fileIndex, { restored: true });
       this.toggleFolder(treeIndex);
     },
 
-    // needs improvement
-    openFileWithIndexes(treeIndex, fileIndex, seekTime) {
+    // options: { seekTime, play, restored }, see Home's onFileSelected
+    openFileWithIndexes(treeIndex, fileIndex, options) {
       this.setActiveFile(this._tree[treeIndex].files[fileIndex]);
-      this.$emit('fileSelected', { treeIndex, fileIndex, seekTime });
+      this.$emit('fileSelected', { treeIndex, fileIndex, ...options });
     },
 
     setActiveFile(file) {
@@ -680,6 +706,12 @@ export default {
     border-color: var(--accent);
     background: var(--accent-soft);
   }
+}
+
+.folder-note {
+  padding: var(--space-3) var(--space-3) var(--space-3) 52px;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 
 .folder-row-wrapper:not(.desplegada) .files-wrapper {

@@ -34,6 +34,15 @@ class HelperFunctions {
 
     return hh + mm + ":" + ss;
   }
+
+  // "1 h 20 min left"
+  static timeLeft(seconds) {
+    const minutes = Math.round(seconds / 60);
+    if (minutes < 1) return "Less than 1 min left";
+    const h = Math.floor(minutes / 60);
+    const min = minutes % 60;
+    return [h && `${h} h`, min && `${min} min`, "left"].filter(Boolean).join(" ");
+  }
 }
 
 export default HelperFunctions;
